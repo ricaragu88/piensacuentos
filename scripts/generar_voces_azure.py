@@ -6,16 +6,22 @@ usando Microsoft Azure AI Speech (REST API + SSML, sin dependencias externas).
 Uso:
   1. Copia .env.example como .env (ignorado por Git).
   2. Rellena AZURE_SPEECH_KEY y AZURE_SPEECH_REGION (ej. francecentral).
-  3. Ejecuta: python scripts/generar_voces_azure.py
+  3. Ejecuta:
+       python scripts/generar_voces_azure.py --cuento tres-cerditos   (por defecto)
+       python scripts/generar_voces_azure.py --cuento caperucita
 
-Genera 22 archivos MP3 en app/cuentos/tres-cerditos/assets/:
+Genera 22 archivos MP3 en app/cuentos/<cuento>/assets/:
   - escena-01.mp3 ... escena-11.mp3       (narración normal multi-personaje)
   - escena-01-facil.mp3 ... escena-11-facil.mp3 (narración pausada Lectura Fácil)
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 import os
+import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -24,28 +30,52 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_DIR = ROOT / "app" / "cuentos" / "tres-cerditos" / "assets"
 ENV_FILE = ROOT / ".env"
 
-# Voces neuronales oficiales de Microsoft Azure AI Speech (Español de España)
-VOICES = {
-    "narradora": ("es-ES-ElviraNeural", "0%", "-4%"),
-    "leo": ("es-ES-ArnauNeural", "+4%", "+2%"),
-    "sam": ("es-ES-SaulNeural", "+2%", "0%"),
-    "nia": ("es-ES-TrianaNeural", "+4%", "-2%"),
-    "lupo": ("es-ES-AlvaroNeural", "-9%", "-8%"),
+# Voces neuronales oficiales de Microsoft Azure AI Speech (Español de España) por cuento
+STORY_VOICES: dict[str, dict[str, tuple[str, str, str]]] = {
+    "tres-cerditos": {
+        "narradora": ("es-ES-ElviraNeural", "0%", "-4%"),
+        "leo": ("es-ES-ArnauNeural", "+4%", "+2%"),
+        "sam": ("es-ES-SaulNeural", "+2%", "0%"),
+        "nia": ("es-ES-TrianaNeural", "+4%", "-2%"),
+        "lupo": ("es-ES-AlvaroNeural", "-9%", "-8%"),
+    },
+    "caperucita": {
+        "narradora": ("es-ES-ElviraNeural", "0%", "-4%"),
+        "escenario": ("es-ES-ElviraNeural", "0%", "-4%"),
+        "caperucita": ("es-ES-TrianaNeural", "+5%", "0%"),
+        "mama": ("es-ES-AbrilNeural", "0%", "-2%"),
+        "abuela": ("es-ES-EstrellaNeural", "-3%", "-6%"),
+        "lobo": ("es-ES-AlvaroNeural", "-9%", "-7%"),
+    },
 }
 
 # Respaldo automático con las 2 voces base universales si alguna voz secundaria no estuviera disponible
-FALLBACK_VOICES = {
-    "narradora": ("es-ES-ElviraNeural", "0%", "-4%"),
-    "leo": ("es-ES-AlvaroNeural", "+8%", "+2%"),
-    "sam": ("es-ES-AlvaroNeural", "+3%", "0%"),
-    "nia": ("es-ES-ElviraNeural", "+7%", "0%"),
-    "lupo": ("es-ES-AlvaroNeural", "-10%", "-8%"),
+STORY_FALLBACK_VOICES: dict[str, dict[str, tuple[str, str, str]]] = {
+    "tres-cerditos": {
+        "narradora": ("es-ES-ElviraNeural", "0%", "-4%"),
+        "leo": ("es-ES-AlvaroNeural", "+8%", "+2%"),
+        "sam": ("es-ES-AlvaroNeural", "+3%", "0%"),
+        "nia": ("es-ES-ElviraNeural", "+7%", "0%"),
+        "lupo": ("es-ES-AlvaroNeural", "-10%", "-8%"),
+    },
+    "caperucita": {
+        "narradora": ("es-ES-ElviraNeural", "0%", "-4%"),
+        "escenario": ("es-ES-ElviraNeural", "0%", "-4%"),
+        "caperucita": ("es-ES-ElviraNeural", "+7%", "0%"),
+        "mama": ("es-ES-ElviraNeural", "-2%", "-2%"),
+        "abuela": ("es-ES-ElviraNeural", "-6%", "-6%"),
+        "lobo": ("es-ES-AlvaroNeural", "-10%", "-7%"),
+    },
 }
 
-# Guiones normales con reparto de voces por personaje (fieles al texto de cuento.js)
+# Compatibilidad con nombres previos para tres-cerditos
+VOICES = STORY_VOICES["tres-cerditos"]
+FALLBACK_VOICES = STORY_FALLBACK_VOICES["tres-cerditos"]
+
+# Excepción fija de guiones de tres-cerditos (conserva exactamente el reparto multi-voz,
+# limpieza de emojis y supresión de «Lupo dice: —» en Lectura fácil respecto a cuento.js)
 SCENES_NORMAL: list[tuple[str, list[tuple[str, str]]]] = [
     ("escena-01", [
         ("narradora", "Los 3 cerditos y el lobo nuevo del bosque. Todo gran cuento, igual que todo programa, necesita un primer evento que lo ponga en marcha. ¡Al pulsar la bandera verde aparece el bosque y comienza la narración!"),
@@ -176,12 +206,124 @@ def load_env(path: Path) -> dict[str, str]:
     return values
 
 
-def build_ssml(segments: list[tuple[str, str]], *, easy: bool = False, use_fallback: bool = False) -> str:
-    table = FALLBACK_VOICES if use_fallback else VOICES
+def clean_tts_text(text: str) -> str:
+    # Limpia iconos/símbolos no verbales y evita que TTS deletree palabras en mayúsculas sostenidas
+    cleaned = re.sub(r"[🎨🔨🌱🏁⚑🌿💬🔊🖨️✨⭐🎉🐺👧👵🧺🌸]", "", str(text))
+    cleaned = re.sub(r"\bFIN\.", "Fin.", cleaned)
+    cleaned = re.sub(r"¡GRRRRR!", "¡Grrrrr!", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def infer_quote_speaker(before_text: str, quote_text: str, story_id: str) -> str:
+    if story_id != "caperucita":
+        return "narradora"
+    ctx = before_text.lower()
+    qt = quote_text.lower()
+    if "grrrr" in qt or "gruñido" in ctx or "lobo" in ctx[-50:]:
+        if "abuela" not in ctx[-40:] and "ah!" not in qt:
+            return "lobo"
+    if "abuela" in ctx[-90:] and ("abrió la puerta" in ctx or "sonrisa" in ctx):
+        return "abuela"
+    if "mamá" in ctx[-90:] or "mama" in ctx[-90:]:
+        return "mama"
+    if "ah!" in qt or "caperucita" in ctx[-120:]:
+        return "caperucita"
+    return "narradora"
+
+
+def split_direct_speech_segments(text: str, story_id: str) -> list[tuple[str, str]]:
+    """
+    Lee el texto original de cuento.js y reparte los diálogos con raya (—...)
+    a la voz del personaje correspondiente sin alterar ni omitir el texto.
+    """
+    cleaned = clean_tts_text(text)
+    if "—" not in cleaned:
+        return [("narradora", cleaned)]
+
+    # Detecta diálogos con raya: «—frase.» o «—¡Frase! ¡Otra!»
+    segments: list[tuple[str, str]] = []
+    idx = 0
+    while idx < len(cleaned):
+        dash = cleaned.find("—", idx)
+        if dash < 0:
+            tail = cleaned[idx:].strip()
+            if tail:
+                segments.append(("narradora", tail))
+            break
+
+        before = cleaned[idx:dash].strip()
+        if before:
+            segments.append(("narradora", before))
+
+        # El diálogo termina al cierre de oración/exclamación que antecede a nueva narración
+        rest = cleaned[dash + 1 :]
+        # Captura el parlamento del personaje (incluye exclamaciones seguidas como «¡Pero...! ¡Pasad!»
+        # o pausas con puntos suspensivos como «¡Ah! No está enfadado... ¡tiene hambre...!»).
+        m = re.match(
+            r'^([¡¿]?[^.!?]+[.!?]+(?:\s+[^.!?]+\.{3}\s+[¡¿][^!?]+[!?.]+|\s+[¡¿][^!?]+[!?.]+)*)(?:\s+(?=[A-ZÁÉÍÓÚÑ])|$)',
+            rest,
+        )
+        if m:
+            quote = m.group(1).strip()
+            consumed = m.end(1)
+        else:
+            quote = rest.strip()
+            consumed = len(rest)
+
+        speaker = infer_quote_speaker(cleaned[:dash], quote, story_id)
+        if quote:
+            segments.append((speaker, quote))
+        idx = dash + 1 + consumed
+
+    return segments or [("narradora", cleaned)]
+
+
+def load_story_narrations_from_js(story_id: str) -> tuple[list[tuple[str, list[tuple[str, str]]]], list[tuple[str, list[tuple[str, str]]]]]:
+    js = f"""
+import * as mod from './app/cuentos/{story_id}/cuento.js';
+const story = Object.values(mod).find((v) => v && typeof v === 'object' && Array.isArray(v.escenas));
+if (!story) {{
+  console.error('No se encontró el objeto del cuento en ./app/cuentos/{story_id}/cuento.js');
+  process.exit(1);
+}}
+const out = story.escenas.map((sc) => ({{
+  id: sc.id,
+  texto: sc.texto || '',
+  textoFacil: Array.isArray(sc.textoFacil) ? sc.textoFacil : [],
+}}));
+console.log(JSON.stringify(out));
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", js],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    scenes = json.loads(proc.stdout)
+    normal_list: list[tuple[str, list[tuple[str, str]]]] = []
+    easy_list: list[tuple[str, list[tuple[str, str]]]] = []
+    for sc in scenes:
+        sid = sc["id"]
+        normal_list.append((sid, split_direct_speech_segments(sc["texto"], story_id)))
+        easy_segs = [("narradora", clean_tts_text(line)) for line in sc["textoFacil"] if clean_tts_text(line)]
+        easy_list.append((f"{sid}-facil", easy_segs))
+    return normal_list, easy_list
+
+
+def build_ssml(
+    segments: list[tuple[str, str]],
+    *,
+    story_id: str = "tres-cerditos",
+    easy: bool = False,
+    use_fallback: bool = False,
+) -> str:
+    table = (STORY_FALLBACK_VOICES if use_fallback else STORY_VOICES)[story_id]
     pause_ms = 520 if easy else 260
     parts: list[str] = []
     for idx, (role, text) in enumerate(segments):
-        voice_name, pitch, base_rate = table[role]
+        voice_name, pitch, base_rate = table.get(role, table["narradora"])
         rate = "-12%" if easy else base_rate
         break_tag = f'<break time="{pause_ms}ms"/>' if idx < len(segments) - 1 else ""
         parts.append(
@@ -214,7 +356,24 @@ def synthesize(ssml: str, key: str, region: str) -> bytes:
         return resp.read()
 
 
-def main() -> int:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Genera las 22 narraciones neuronales (estándar + Lectura fácil) con Microsoft Azure AI Speech."
+    )
+    parser.add_argument(
+        "--cuento",
+        choices=sorted(STORY_VOICES.keys()),
+        default="tres-cerditos",
+        help="Identificador del cuento a sintetizar (por defecto: tres-cerditos).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    story_id = args.cuento
+    out_dir = ROOT / "app" / "cuentos" / story_id / "assets"
+
     env = load_env(ENV_FILE)
     key = os.environ.get("AZURE_SPEECH_KEY") or env.get("AZURE_SPEECH_KEY", "")
     region = os.environ.get("AZURE_SPEECH_REGION") or env.get("AZURE_SPEECH_REGION", "francecentral")
@@ -225,23 +384,28 @@ def main() -> int:
         print("2) Pega tu CLAVE 1 y tu región (ej. francecentral) del portal de Azure.")
         return 1
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    jobs = [(name, segs, False) for name, segs in SCENES_NORMAL] + [
-        (name, segs, True) for name, segs in SCENES_EASY
+    if story_id == "tres-cerditos":
+        scenes_normal, scenes_easy = SCENES_NORMAL, SCENES_EASY
+    else:
+        scenes_normal, scenes_easy = load_story_narrations_from_js(story_id)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    jobs = [(name, segs, False) for name, segs in scenes_normal] + [
+        (name, segs, True) for name, segs in scenes_easy
     ]
 
-    print(f"Generando {len(jobs)} narraciones con Microsoft Azure AI Speech (región: {region})...")
+    print(f"Generando {len(jobs)} narraciones para «{story_id}» con Microsoft Azure AI Speech (región: {region})...")
     ok_count = 0
 
     for name, segs, is_easy in jobs:
-        out_path = OUT_DIR / f"{name}.mp3"
+        out_path = out_dir / f"{name}.mp3"
         try:
-            ssml = build_ssml(segs, easy=is_easy, use_fallback=False)
+            ssml = build_ssml(segs, story_id=story_id, easy=is_easy, use_fallback=False)
             audio_bytes = synthesize(ssml, key, region)
         except urllib.error.HTTPError as err:
             if err.code == 400:
                 # Reintentar con voces neuronales base universales (Elvira / Álvaro)
-                ssml = build_ssml(segs, easy=is_easy, use_fallback=True)
+                ssml = build_ssml(segs, story_id=story_id, easy=is_easy, use_fallback=True)
                 audio_bytes = synthesize(ssml, key, region)
             else:
                 print(f"  [ERROR] {name}.mp3 -> HTTP {err.code}: {err.reason}")
@@ -257,7 +421,7 @@ def main() -> int:
         # Pausa suave para respetar cómodamente el límite de peticiones/segundo de la capa Free F0
         time.sleep(0.35)
 
-    print(f"\n¡Listo! {ok_count} archivos MP3 generados en {OUT_DIR}")
+    print(f"\n¡Listo! {ok_count} archivos MP3 generados en {out_dir}")
     return 0
 
 
