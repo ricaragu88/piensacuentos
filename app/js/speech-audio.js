@@ -22,6 +22,22 @@ export const SOUND_CAPTIONS = {
   "Música disco": "🕺 [Música: ritmo disco de fiesta — ¡chunda, chunda!]",
   "Ópera": "🎭 [Música: canto de ópera — ¡LAAAA-LAAAA!]",
   Mareo: "🌀 [Sonido: giro loco — ¡wiuuu!]",
+  Cesta: "🧺 [Sonido: preparando la cesta de merienda]",
+  "Recoger flor": "🌸 [Sonido: recogiendo una flor del sendero — ¡plin!]",
+  "Viento oscuro": "🌬️ [Sonido: viento del atajo oscuro — ¡uuuuuh!]",
+  "Gruñido": "🐺 [Sonido: gruñido del lobo — ¡grrrr!]",
+  Barriga: "😋 [Sonido: rugido de barriga con hambre — ¡gluglú!]",
+  Descubrimiento: "💡 [Sonido: ¡ajá! pista visual descubierta — ¡clin!]",
+  Signo: "🤟 [Sonido suave: nuevo signo en lengua de signos — ¡tilín!]",
+  Recuerdo: "✨ [Música suave: recuerdo de la pata curada]",
+  Invento: "⚙️ [Sonido: invento de la Abuela en marcha — ¡clic, clac, zum!]",
+  Merienda: "🫖 [Sonido: repartiendo la merienda — ¡tintín!]",
+  Cohete: "🚀 [Sonido: cesta cohete despegando — ¡fiuuuu!]",
+  Flamenco: "💃 [Música: palmas y taconeo flamenco — ¡olé!]",
+  Ballet: "🩰 [Música: cajita de música de ballet — ¡tilín, tilón!]",
+  Malabares: "🍎 [Sonido: malabares con manzanas — ¡boing, plop!]",
+  Jota: "🎶 [Música: ritmo alegre de jota aragonesa]",
+  Pompas: "🫧 [Sonido: pompas gigantes — ¡pop, pop, pop!]",
 };
 
 class SoundAndSpeechEngine {
@@ -172,10 +188,28 @@ class SoundAndSpeechEngine {
     }
 
     return new Promise((resolve) => {
+      let finished = false;
+      const done = (result) => {
+        if (finished) return;
+        finished = true;
+        if (token === this._speakToken) {
+          this._speaking = false;
+          if (this.onSpeechStatus) this.onSpeechStatus(false);
+        }
+        resolve(result);
+      };
       try {
-        const cleanText = String(text).replace(/[🎨🔨🌱🏁]/g, "").trim();
+        const cleanText = String(text).replace(/[🎨🔨🌱🏁🧺🌸🐺⚙️🫖🤟]/g, "").trim();
         const utter = new SpeechSynthesisUtterance(cleanText);
         const voice = this.pickSpanishVoice();
+        if (!voice && (window.speechSynthesis.getVoices() || []).length === 0) {
+          done({
+            ok: false,
+            reason:
+              "El audio narrado de este cuento aún no está cargado y este equipo no tiene voz automática en español. Puedes leer y jugar con total normalidad.",
+          });
+          return;
+        }
         if (voice) utter.voice = voice;
         utter.lang = voice?.lang || "es-ES";
         utter.rate = rate;
@@ -187,31 +221,16 @@ class SoundAndSpeechEngine {
             if (this.onSpeechStatus) this.onSpeechStatus(true);
           }
         };
-        utter.onend = () => {
-          if (token === this._speakToken) {
-            this._speaking = false;
-            if (this.onSpeechStatus) this.onSpeechStatus(false);
-          }
-          resolve({ ok: true, mode: "speech" });
-        };
-        utter.onerror = () => {
-          if (token === this._speakToken) {
-            this._speaking = false;
-            if (this.onSpeechStatus) this.onSpeechStatus(false);
-          }
-          resolve({
+        utter.onend = () => done({ ok: true, mode: "speech" });
+        utter.onerror = () =>
+          done({
             ok: false,
             reason:
               "Tu equipo no tiene ninguna voz en español activada ahora mismo. Puedes seguir leyendo y jugando con total normalidad.",
           });
-        };
         window.speechSynthesis.speak(utter);
       } catch {
-        if (token === this._speakToken) {
-          this._speaking = false;
-          if (this.onSpeechStatus) this.onSpeechStatus(false);
-        }
-        resolve({
+        done({
           ok: false,
           reason: "No se pudo iniciar la lectura en voz alta en este navegador.",
         });
@@ -266,15 +285,27 @@ class SoundAndSpeechEngine {
       return { done, stop };
     }
 
-    // Respaldo con voz del navegador cuando el niño inventa su propia frase
+    // Respaldo con voz del navegador cuando el niño inventa su propia frase o aún no hay MP3
     if (text && "speechSynthesis" in window) {
-      const pitchByActor = { lupo: 0.76, sam: 1.0, leo: 1.12, nia: 1.24 };
+      const voice = this.pickSpanishVoice();
+      if (!voice && (window.speechSynthesis.getVoices() || []).length === 0) {
+        return { done: Promise.resolve(), stop: () => {} };
+      }
+      const pitchByActor = {
+        lupo: 0.76,
+        sam: 1.0,
+        leo: 1.12,
+        nia: 1.24,
+        caperucita: 1.26,
+        mama: 1.08,
+        abuela: 0.96,
+        lobo: 0.74,
+      };
       let settled = false;
       const done = new Promise((resolve) => {
         try {
-          const clean = String(text).replace(/[🎨🔨🌱🏁]/g, "").trim();
+          const clean = String(text).replace(/[🎨🔨🌱🏁🧺🌸🐺⚙️🫖🤟]/g, "").trim();
           const utter = new SpeechSynthesisUtterance(clean);
-          const voice = this.pickSpanishVoice();
           if (voice) utter.voice = voice;
           utter.lang = voice?.lang || "es-ES";
           utter.rate = playbackRate;
@@ -443,6 +474,86 @@ class SoundAndSpeechEngine {
         tone(280, now + 0.12, 0.12, "triangle", 0.13, 660);
         tone(660, now + 0.24, 0.16, "triangle", 0.13, 240);
         return 440;
+      case "Cesta":
+        noiseBurst(now, 0.1, 1700, 0.08);
+        tone(480, now + 0.06, 0.12, "triangle", 0.11, 620);
+        return 240;
+      case "Recoger flor":
+        tone(587.33, now, 0.09, "sine", 0.12, 783.99);
+        tone(880, now + 0.09, 0.14, "sine", 0.12, 1046.5);
+        return 260;
+      case "Viento oscuro":
+        noiseBurst(now, 0.32, 620, 0.1);
+        tone(220, now, 0.3, "sine", 0.09, 145);
+        return 360;
+      case "Gruñido":
+        tone(125, now, 0.18, "sawtooth", 0.12, 82);
+        noiseBurst(now + 0.04, 0.22, 420, 0.1);
+        tone(110, now + 0.18, 0.16, "sawtooth", 0.1, 76);
+        return 380;
+      case "Barriga":
+        tone(160, now, 0.14, "sine", 0.12, 110);
+        tone(115, now + 0.14, 0.16, "sine", 0.12, 185);
+        tone(170, now + 0.3, 0.14, "sine", 0.11, 105);
+        return 460;
+      case "Descubrimiento":
+        tone(523.25, now, 0.1, "triangle", 0.13);
+        tone(783.99, now + 0.1, 0.12, "triangle", 0.14);
+        tone(1046.5, now + 0.22, 0.2, "sine", 0.14);
+        return 440;
+      case "Signo":
+        tone(659.25, now, 0.11, "sine", 0.12);
+        tone(880, now + 0.11, 0.16, "sine", 0.12);
+        return 300;
+      case "Recuerdo": {
+        const arp = [440, 554.37, 659.25, 880];
+        arp.forEach((f, i) => tone(f, now + i * 0.12, 0.22, "sine", 0.1));
+        return 560;
+      }
+      case "Invento":
+        tone(330, now, 0.07, "square", 0.08, 440);
+        tone(440, now + 0.09, 0.07, "square", 0.08, 550);
+        noiseBurst(now + 0.16, 0.12, 2000, 0.07);
+        tone(660, now + 0.22, 0.14, "triangle", 0.12, 880);
+        return 400;
+      case "Merienda":
+        tone(740, now, 0.09, "sine", 0.11);
+        tone(987.77, now + 0.1, 0.14, "sine", 0.12);
+        return 280;
+      case "Cohete":
+        noiseBurst(now, 0.42, 1400, 0.11);
+        tone(240, now, 0.42, "sawtooth", 0.1, 980);
+        return 480;
+      case "Flamenco": {
+        const palmas = [0, 0.12, 0.24, 0.4, 0.52];
+        palmas.forEach((t) => noiseBurst(now + t, 0.06, 2600, 0.12));
+        tone(440, now + 0.05, 0.15, "triangle", 0.12, 466.16);
+        tone(466.16, now + 0.28, 0.18, "triangle", 0.12, 587.33);
+        return 620;
+      }
+      case "Ballet": {
+        const notes = [783.99, 987.77, 1174.66, 987.77, 1318.51];
+        notes.forEach((f, i) => tone(f, now + i * 0.12, 0.16, "sine", 0.11));
+        return 660;
+      }
+      case "Malabares":
+        tone(420, now, 0.1, "sine", 0.12, 620);
+        tone(520, now + 0.14, 0.1, "sine", 0.12, 740);
+        tone(620, now + 0.28, 0.12, "sine", 0.12, 860);
+        return 440;
+      case "Jota": {
+        const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99];
+        notes.forEach((f, i) => {
+          tone(f, now + i * 0.1, 0.09, "triangle", 0.12);
+          noiseBurst(now + i * 0.1, 0.04, 2800, 0.07);
+        });
+        return 660;
+      }
+      case "Pompas":
+        tone(420, now, 0.08, "sine", 0.11, 780);
+        tone(540, now + 0.12, 0.08, "sine", 0.11, 920);
+        tone(660, now + 0.24, 0.09, "sine", 0.11, 1080);
+        return 380;
       case "error":
         tone(300, now, 0.14, "sawtooth", 0.09, 210);
         tone(210, now + 0.15, 0.18, "sawtooth", 0.09, 160);

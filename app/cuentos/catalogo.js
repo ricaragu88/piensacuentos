@@ -16,4 +16,30 @@ export const CATALOGO_CUENTOS = [
     portadaBackdrop: "Bosque",
     loader: () => import("./tres-cerditos/cuento.js").then((m) => m.CUENTO_TRES_CERDITOS),
   },
+  {
+    id: "caperucita",
+    titulo: "Caperucita y el lobo que no sabía pedir ayuda",
+    subtitulo: "Lengua de signos, pistas visuales, inventos y empatía por bloques",
+    edades: "Desde 1.º de Primaria (6–12 años)",
+    escenasTotal: 11,
+    conceptos: ["Secuencias", "Condicionales", "Bucles", "Lengua de signos", "Eventos"],
+    portadaBackdrop: "Casa de la Abuela",
+    portadaState: {
+      backdrop: "Casa de la Abuela",
+      props: { mostrarInvento: true, inventoProgreso: 3 },
+      characters: {
+        caperucita: {
+          visible: true,
+          x: -145,
+          y: -36,
+          costume: "signando",
+          hasBasket: true,
+          bubble: { text: "¡Hola, amigo!", mode: "say", sign: "amigo" },
+        },
+        lobo: { visible: true, x: -10, y: -30, costume: "alegre" },
+        abuela: { visible: true, x: 120, y: -34, costume: "alegre" },
+      },
+    },
+    loader: () => import("./caperucita/cuento.js").then((m) => m.CUENTO_CAPERUCITA),
+  },
 ];

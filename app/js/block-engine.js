@@ -665,7 +665,13 @@ function createTextInput(value, editable, ariaLabel, onChange) {
   return inp;
 }
 
-function buildBlockHeaderContent(block, editable, onMutate) {
+function buildBlockHeaderContent(block, editable, onMutate, storyOptions = null) {
+  const backdropOpts = storyOptions?.backdrops || BACKDROP_OPTIONS;
+  const costumeOpts = storyOptions?.costumes || COSTUME_OPTIONS;
+  const soundOpts = storyOptions?.sounds || SOUND_OPTIONS;
+  const actionOpts = storyOptions?.customActions || CUSTOM_ACTION_OPTIONS;
+  const condOpts = storyOptions?.conditions || CONDITION_OPTIONS;
+  const msgOpts = storyOptions?.messages || MESSAGE_OPTIONS;
   const frag = document.createDocumentFragment();
   const txt = (s) => {
     const sp = document.createElement("span");
@@ -694,7 +700,7 @@ function buildBlockHeaderContent(block, editable, onMutate) {
     case "when_receive":
       frag.append(
         txt("al recibir"),
-        createSelect(MESSAGE_OPTIONS, block.message || "venid hermanos", editable, "Mensaje recibido", (v) =>
+        createSelect(msgOpts, block.message || msgOpts[0], editable, "Mensaje recibido", (v) =>
           onMutate("message", v)
         )
       );
@@ -702,7 +708,7 @@ function buildBlockHeaderContent(block, editable, onMutate) {
     case "broadcast":
       frag.append(
         txt("enviar mensaje"),
-        createSelect(MESSAGE_OPTIONS, block.message || "venid hermanos", editable, "Mensaje a enviar", (v) =>
+        createSelect(msgOpts, block.message || msgOpts[0], editable, "Mensaje a enviar", (v) =>
           onMutate("message", v)
         )
       );
@@ -734,7 +740,7 @@ function buildBlockHeaderContent(block, editable, onMutate) {
     case "repeat_until":
       frag.append(
         txt("repetir hasta que"),
-        hex(block.condition || "casa terminada", CONDITION_OPTIONS, "Condición del bucle", "condition")
+        hex(block.condition || condOpts[0], condOpts, "Condición del bucle", "condition")
       );
       break;
     case "forever":
@@ -743,7 +749,7 @@ function buildBlockHeaderContent(block, editable, onMutate) {
     case "if_else":
       frag.append(
         txt("si"),
-        hex(block.condition || "sin prejuicios", CONDITION_OPTIONS, "Condición", "condition"),
+        hex(block.condition || condOpts[0], condOpts, "Condición", "condition"),
         txt("entonces")
       );
       break;
@@ -790,7 +796,7 @@ function buildBlockHeaderContent(block, editable, onMutate) {
     case "set_backdrop":
       frag.append(
         txt("cambiar fondo a"),
-        createSelect(BACKDROP_OPTIONS, block.backdrop || "Bosque", editable, "Fondo del escenario", (v) =>
+        createSelect(backdropOpts, block.backdrop || backdropOpts[0], editable, "Fondo del escenario", (v) =>
           onMutate("backdrop", v)
         )
       );
@@ -804,7 +810,7 @@ function buildBlockHeaderContent(block, editable, onMutate) {
     case "set_costume":
       frag.append(
         txt("cambiar disfraz a"),
-        createSelect(COSTUME_OPTIONS, block.costume || "normal", editable, "Disfraz o emoción", (v) =>
+        createSelect(costumeOpts, block.costume || "normal", editable, "Disfraz o emoción", (v) =>
           onMutate("costume", v)
         )
       );
@@ -834,19 +840,19 @@ function buildBlockHeaderContent(block, editable, onMutate) {
     case "play_sound":
       frag.append(
         txt("iniciar sonido"),
-        createSelect(SOUND_OPTIONS, block.sound || "Narración", editable, "Sonido", (v) => onMutate("sound", v))
+        createSelect(soundOpts, block.sound || soundOpts[0], editable, "Sonido", (v) => onMutate("sound", v))
       );
       break;
     case "play_sound_until":
       frag.append(
         txt("tocar sonido"),
-        createSelect(SOUND_OPTIONS, block.sound || "música de Leo", editable, "Sonido", (v) => onMutate("sound", v)),
+        createSelect(soundOpts, block.sound || soundOpts[0], editable, "Sonido", (v) => onMutate("sound", v)),
         txt("hasta que termine")
       );
       break;
     case "custom_action":
       frag.append(
-        createSelect(CUSTOM_ACTION_OPTIONS, block.action || "construir casa", editable, "Acción", (v) =>
+        createSelect(actionOpts, block.action || actionOpts[0], editable, "Acción", (v) =>
           onMutate("action", v)
         )
       );
@@ -890,6 +896,7 @@ export function renderBlockStack({
   allowReorder = false,
   allowDelete = false,
   allowEdit = false,
+  storyOptions = null,
   selectedSlotUid = null,
   insertTarget = null,
   nudgeEmptyUid = null,
@@ -979,7 +986,7 @@ export function renderBlockStack({
           } else {
             onChange?.();
           }
-        })
+        }, storyOptions)
       );
       row.append(content);
 

@@ -316,19 +316,17 @@ function renderHome() {
     const done2 = store.countCompleted(item.id, 2);
     const done3 = store.countCompleted(item.id, 3);
 
-    const previewSvg = renderStageSvg(
-      {
-        backdrop: item.portadaBackdrop || "Bosque",
-        props: { casitasPortada: true },
-        characters: {
-          leo: { visible: true, x: -135, y: -40, costume: "alegre" },
-          sam: { visible: true, x: 0, y: -40, costume: "construyendo" },
-          nia: { visible: true, x: 135, y: -40, costume: "jardin" },
-          lupo: { visible: false },
-        },
+    const previewState = item.portadaState || {
+      backdrop: item.portadaBackdrop || "Bosque",
+      props: { casitasPortada: true },
+      characters: {
+        leo: { visible: true, x: -135, y: -40, costume: "alegre" },
+        sam: { visible: true, x: 0, y: -40, costume: "construyendo" },
+        nia: { visible: true, x: 135, y: -40, costume: "jardin" },
+        lupo: { visible: false },
       },
-      { title: item.titulo }
-    );
+    };
+    const previewSvg = renderStageSvg(previewState, { title: item.titulo });
 
     const card = document.createElement("article");
     card.className = "story-card";
@@ -679,6 +677,7 @@ function renderReader(focusRestore = null) {
     allowReorder: state.level >= 2,
     allowDelete: state.level >= 2,
     allowEdit: state.level >= 2,
+    storyOptions: state.story?.blockOptions || null,
     selectedSlotUid: state.selectedSlotUid,
     insertTarget: state.insertTarget,
     nudgeEmptyUid: state.nudgeEmptyUid,

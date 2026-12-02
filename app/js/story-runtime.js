@@ -150,6 +150,16 @@ export class StoryRuntime {
         return (p.piscina || 0) >= 3;
       case "sin prejuicios":
         return Boolean(p.sinPrejuicios);
+      case "camino de flores":
+        return Boolean(p.caminoFlores);
+      case "el lobo tiene hambre":
+        return Boolean(p.loboHambriento);
+      case "cesta llena de flores":
+        return (p.floresRecogidas || 0) >= 3;
+      case "merienda lista":
+        return (p.inventoProgreso || 0) >= 3;
+      case "signo amigo aprendido":
+        return (p.practicaAmigo || 0) >= 3;
       default:
         return true;
     }
@@ -308,8 +318,9 @@ export class StoryRuntime {
           ch.bubble = {
             text: block.text || "",
             mode: block.type === "think" ? "think" : "say",
+            sign: block.sign || null,
           };
-          if (/calcetines|marciano|galleta|volador/i.test(block.text || "")) {
+          if (/calcetines|marciano|galleta|volador|chocolate espacial|croqueta voladora/i.test(block.text || "")) {
             this.state.props.locuraUsada = "frase-loca";
             soundEngine.playEffect("Boing gelatina");
           }
@@ -673,6 +684,328 @@ export class StoryRuntime {
         emit();
         const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
         await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      /* === Acciones propias del cuento de Caperucita === */
+      case "preparar cesta":
+        p.cestaLista = true;
+        if (this.state.characters?.caperucita) {
+          this.state.characters.caperucita.hasBasket = true;
+        }
+        soundEngine.playEffect("Cesta");
+        emit();
+        await this.pauseOrSleep(380 * speedScale, step(action), token);
+        break;
+      case "elegir camino de flores":
+        p.caminoElegido = "flores";
+        soundEngine.playEffect("Pasos suaves");
+        if (ch) {
+          ch.x = Math.min(130, Number(ch.x || 0) + 95);
+          ch.y = 10;
+          ch.costume = "alegre";
+        }
+        emit();
+        await this.pauseOrSleep(420 * speedScale, step(action), token);
+        break;
+      case "elegir atajo oscuro":
+        p.caminoElegido = "oscuro";
+        soundEngine.playEffect("Viento oscuro");
+        if (ch) {
+          ch.x = Math.min(130, Number(ch.x || 0) + 85);
+          ch.y = -62;
+          ch.costume = "asustada";
+        }
+        emit();
+        await this.pauseOrSleep(420 * speedScale, step(action), token);
+        break;
+      case "recoger flor":
+        p.floresRecogidas = Math.min(5, (p.floresRecogidas || 0) + 1);
+        if (ch) {
+          ch.costume = "flores";
+          ch.x = Math.min(145, Number(ch.x || -130) + 48);
+        }
+        soundEngine.playEffect("Recoger flor");
+        emit();
+        await this.pauseOrSleep(380 * speedScale, step(`${action} (${p.floresRecogidas})`), token);
+        break;
+      case "gruñir y gesticular":
+        p.rugido = true;
+        if (ch) ch.costume = "fiero";
+        soundEngine.playEffect("Gruñido");
+        emit();
+        await this.pauseOrSleep(480 * speedScale, step(action), token);
+        break;
+      case "señalar la barriga":
+        p.pistaBarriga = true;
+        p.rugido = false;
+        if (ch) ch.costume = "hambriento";
+        soundEngine.playEffect("Barriga");
+        emit();
+        await this.pauseOrSleep(460 * speedScale, step(action), token);
+        break;
+      case "observar pistas":
+        p.pistasObservadas = true;
+        if (ch) ch.costume = "curiosa";
+        soundEngine.playEffect("Descubrimiento");
+        emit();
+        await this.pauseOrSleep(420 * speedScale, step(action), token);
+        break;
+      case "signar comer":
+        p.signoComer = true;
+        p.signoMostrado = "comer";
+        if (ch) ch.costume = "signando";
+        soundEngine.playEffect("Signo");
+        emit();
+        await this.pauseOrSleep(520 * speedScale, step("signar «comer»"), token);
+        break;
+      case "signar ayuda":
+        p.signoAyuda = true;
+        p.signoMostrado = "ayuda";
+        if (ch) ch.costume = "signando";
+        soundEngine.playEffect("Signo");
+        emit();
+        await this.pauseOrSleep(520 * speedScale, step("signar «ayuda»"), token);
+        break;
+      case "mostrar pata curada":
+        p.recuerdoPata = true;
+        if (ch) ch.costume = "pata";
+        soundEngine.playEffect("Recuerdo");
+        emit();
+        await this.pauseOrSleep(540 * speedScale, step(action), token);
+        break;
+      case "caminar juntos":
+        p.pasosJuntos = (p.pasosJuntos || 0) + 1;
+        if (ch) {
+          ch.x = Math.min(130, Number(ch.x || -140) + 42);
+        }
+        soundEngine.playEffect("Pasos suaves");
+        emit();
+        await this.pauseOrSleep(320 * speedScale, step(`${action} (${p.pasosJuntos})`), token);
+        break;
+      case "activar invento merienda":
+        p.mostrarInvento = true;
+        p.inventoProgreso = Math.min(3, (p.inventoProgreso || 0) + 1);
+        soundEngine.playEffect("Invento");
+        emit();
+        await this.pauseOrSleep(420 * speedScale, step(`${action} (${p.inventoProgreso}/3)`), token);
+        break;
+      case "signar gracias":
+        p.signoGracias = true;
+        p.signoMostrado = "gracias";
+        if (ch) ch.costume = "signando";
+        soundEngine.playEffect("Signo");
+        emit();
+        await this.pauseOrSleep(520 * speedScale, step("signar «gracias»"), token);
+        break;
+      case "repartir merienda":
+        p.mostrarMesa = true;
+        p.racionesRepartidas = Math.min(4, (p.racionesRepartidas || 0) + 1);
+        soundEngine.playEffect("Merienda");
+        emit();
+        await this.pauseOrSleep(380 * speedScale, step(`${action} (${p.racionesRepartidas}/3)`), token);
+        break;
+      case "signar amigo":
+        p.practicaAmigo = (p.practicaAmigo || 0) + 1;
+        p.signoAmigo = true;
+        p.signoMostrado = "amigo";
+        if (ch) ch.costume = "alegre";
+        soundEngine.playEffect("Signo");
+        emit();
+        await this.pauseOrSleep(460 * speedScale, step(`signar «amigo» (${p.practicaAmigo}/3)`), token);
+        break;
+      /* === Bloques disparatados (humor sin penalizar) de Caperucita === */
+      case "cesta con cohete": {
+        const msg = "¡Fiuuu! ¡La cesta ha despegado al espacio!";
+        p.coheteCesta = true;
+        p.locuraUsada = "cohete";
+        soundEngine.playEffect("Cohete");
+        if (ch) ch.bubble = { text: msg, mode: "say", sign: actorId === "caperucita" ? "cesta" : null };
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "atajo de chocolate": {
+        const msg = "¡Ñam! ¡Un atajo de chocolate con nubes dulces!";
+        p.caminoElegido = "chocolate";
+        p.locuraUsada = "chocolate";
+        soundEngine.playEffect("Boing gelatina");
+        if (ch) ch.bubble = { text: msg, mode: "say", sign: actorId === "caperucita" ? "camino" : null };
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "bailar flamenco en el sendero": {
+        const msg = "¡Olé! ¡Taconeo flamenco entre las flores!";
+        p.flamenco = true;
+        p.locuraUsada = "flamenco";
+        soundEngine.playEffect("Flamenco");
+        if (ch) {
+          ch.costume = "flamenco";
+          ch.bubble = { text: msg, mode: "say", sign: actorId === "caperucita" ? "flores" : null };
+        }
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "lobo con tutú de ballet": {
+        const msg = "¡Tralalá! ¡Qué pirueta tan elegante!";
+        p.tutuLobo = true;
+        p.locuraUsada = "tutu";
+        soundEngine.playEffect("Ballet");
+        const wolf = this.state.characters?.lobo || ch;
+        if (wolf) {
+          wolf.costume = "tutu";
+          wolf.bubble = { text: msg, mode: "say" };
+        }
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl("lobo", msg), { text: msg, actorId: "lobo", speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1350 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (wolf && !this.isCancelled(token)) {
+          wolf.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "poner gafas de estrella al lobo": {
+        const msg = "¡Guau! ¡Soy una estrella del rock del bosque!";
+        p.locuraUsada = "gafas-lobo";
+        soundEngine.playEffect("Música disco");
+        const wolf = this.state.characters?.lobo || ch;
+        if (wolf) {
+          wolf.costume = "fiesta";
+          wolf.bubble = { text: msg, mode: "say" };
+        }
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl("lobo", msg), { text: msg, actorId: "lobo", speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (wolf && !this.isCancelled(token)) {
+          wolf.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "hacer malabares con manzanas": {
+        const msg = "¡Uy, que se me escapan las manzanas!";
+        p.malabares = true;
+        p.locuraUsada = "malabares";
+        soundEngine.playEffect("Malabares");
+        if (ch) ch.bubble = { text: msg, mode: "say", sign: actorId === "caperucita" ? "comer" : null };
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "cantar jota aragonesa": {
+        const msg = "¡A la jota, jota del bosque encantado!";
+        p.jota = true;
+        p.locuraUsada = "jota";
+        soundEngine.playEffect("Jota");
+        if (ch) {
+          ch.costume = "alegre";
+          ch.bubble = { text: msg, mode: "say" };
+        }
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1350 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "ir en patinete supersónico": {
+        const msg = "¡Zuuuum! ¡A toda pastilla por el sendero!";
+        p.patinete = true;
+        p.locuraUsada = "patinete";
+        soundEngine.playEffect("Cohete");
+        if (ch) {
+          ch.x = 120;
+          ch.bubble = { text: msg, mode: "say", sign: actorId === "caperucita" ? "camino" : null };
+        }
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "invento lanza-pompas gigantes": {
+        const msg = "¡Ups! ¡La máquina se puso a lanzar pompas!";
+        p.mostrarInvento = true;
+        p.pompasGigantes = true;
+        p.locuraUsada = "pompas";
+        soundEngine.playEffect("Pompas");
+        if (ch) ch.bubble = { text: msg, mode: "say" };
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1350 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "servir torre de helado gigante": {
+        const msg = "¡Cuidado que se tambalea la torre de helado!";
+        p.mostrarMesa = true;
+        p.torreHelado = true;
+        p.locuraUsada = "helado";
+        soundEngine.playEffect("Boing gelatina");
+        if (ch) ch.bubble = { text: msg, mode: "say", sign: actorId === "caperucita" ? "comer" : null };
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1350 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
+        if (ch && !this.isCancelled(token)) {
+          ch.bubble = null;
+          emit();
+        }
+        break;
+      }
+      case "lanzar confeti de zanahorias": {
+        const msg = "¡Jajaja! ¡Llueven zanahorias en la despedida!";
+        p.lluviaConfetiLoco = true;
+        p.locuraUsada = "confeti-loco";
+        soundEngine.playEffect("Pato de goma");
+        if (ch) ch.bubble = { text: msg, mode: "say", sign: actorId === "caperucita" ? "amigo" : null };
+        emit();
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1350 * speedScale, step(action), token);
         if (this.stepMode) v.stop();
         if (ch && !this.isCancelled(token)) {
           ch.bubble = null;
