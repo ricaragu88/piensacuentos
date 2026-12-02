@@ -105,8 +105,8 @@ Crea un **Microsoft Form** cortito de 1 minuto para pasar a docentes, familias y
 - [x] Web desplegada en **Microsoft Azure Static Web Apps** con CI/CD en **GitHub Actions**.
 - [x] 22 narraciones neuronales multi-personaje generadas con **Microsoft Azure AI Speech** (`francecentral`).
 - [x] API serverless de impacto 100 % anónimo desplegada en **Microsoft Azure Functions** (`/api/impact`).
-- [ ] Conectar cuenta de **Microsoft Azure Table Storage** (`IMPACT_STORAGE_CONNECTION_STRING` en Azure Static Web Apps) para persistencia permanente de los contadores.
-- [ ] Verificar candado verde HTTPS de `https://piensacuentos.magicsteam.org/`.
+- [x] Conectar cuenta de **Microsoft Azure Table Storage** (`IMPACT_STORAGE_CONNECTION_STRING` en Azure Static Web Apps) para persistencia permanente de los contadores.
+- [x] Verificar candado verde HTTPS de `https://piensacuentos.magicsteam.org/`.
 - [ ] Realizar piloto real (aula Primaria + fundación de discapacidad intelectual / contacto con CRA rural) y recoger respuestas en **Microsoft Forms**.
 - [ ] Grabar vídeo demo de 2 minutos enseñando la web en vivo, las voces Azure y el libro impreso con QR.
 - [ ] Enviar la candidatura en el **Microsoft Forms oficial del premio** (recomendado: **14–15 de diciembre**).
