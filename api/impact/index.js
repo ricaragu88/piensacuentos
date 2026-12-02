@@ -59,13 +59,14 @@ function buildAuthHeader(cfg, dateHeader, resourcePath) {
   return `SharedKeyLite ${cfg.accountName}:${sig}`;
 }
 
-async function tableRequest(cfg, method, resourcePath, bodyObj = null) {
+async function tableRequest(cfg, method, resourcePath, bodyObj = null, extraHeaders = {}) {
   const dateHeader = new Date().toUTCString();
   const headers = {
     "x-ms-date": dateHeader,
     "x-ms-version": API_VERSION,
-    Accept: "application/json;odata=nometadata",
+    Accept: "application/json;odata=minimalmetadata",
     Authorization: buildAuthHeader(cfg, dateHeader, resourcePath),
+    ...extraHeaders,
   };
   let body = undefined;
   if (bodyObj !== null) {
@@ -94,49 +95,82 @@ function sanitizeCounters(raw) {
   return out;
 }
 
-async function readAzureCounters(cfg) {
+async function readAzureCountersWithMeta(cfg) {
   await ensureTable(cfg);
   const path = `${TABLE_NAME}(PartitionKey='${PARTITION_KEY}',RowKey='${ROW_KEY}')`;
   const resp = await tableRequest(cfg, "GET", path);
   if (resp.status === 404) {
-    return sanitizeCounters({});
+    return { exists: false, etag: null, counters: sanitizeCounters({}) };
   }
   if (!resp.ok) {
     throw new Error(`Azure Table GET failed (${resp.status})`);
   }
   const data = await resp.json();
-  return sanitizeCounters(data);
+  const etag = data?.["odata.etag"] || resp.headers.get("etag") || "*";
+  return { exists: true, etag, counters: sanitizeCounters(data) };
+}
+
+async function readAzureCounters(cfg) {
+  const { counters } = await readAzureCountersWithMeta(cfg);
+  return counters;
 }
 
 async function incrementAzureCounter(cfg, eventName) {
-  const current = await readAzureCounters(cfg);
-  const nextVal = (current[eventName] || 0) + 1;
-  const entity = {
-    PartitionKey: PARTITION_KEY,
-    RowKey: ROW_KEY,
-    [eventName]: nextVal,
-    updatedAt: new Date().toISOString(),
-  };
   const path = `${TABLE_NAME}(PartitionKey='${PARTITION_KEY}',RowKey='${ROW_KEY}')`;
-  const resp = await tableRequest(cfg, "MERGE", path, entity);
-  if (!resp.ok) {
+
+  // Concurrencia optimista con ETag + MERGE (If-Match obligatorio en Azure Table Storage):
+  // evita perder incrementos cuando llegan dos eventos a la vez.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { exists, etag, counters: current } = await readAzureCountersWithMeta(cfg);
+    const nextVal = (current[eventName] || 0) + 1;
+    const nowIso = new Date().toISOString();
+
+    if (exists) {
+      const entity = {
+        PartitionKey: PARTITION_KEY,
+        RowKey: ROW_KEY,
+        [eventName]: nextVal,
+        updatedAt: nowIso,
+      };
+      const resp = await tableRequest(cfg, "MERGE", path, entity, {
+        "If-Match": etag || "*",
+      });
+      if (resp.ok) {
+        current[eventName] = nextVal;
+        current.total_completed =
+          current.scene_complete_l1 + current.scene_complete_l2 + current.scene_complete_l3;
+        return current;
+      }
+      if (resp.status === 412) {
+        // Otro evento actualizó la fila al mismo tiempo: reintentar leyendo el nuevo ETag
+        continue;
+      }
+      if (resp.status !== 404) {
+        throw new Error(`Azure Table MERGE failed (${resp.status})`);
+      }
+    }
+
     // Si la entidad no existía aún, PUT (InsertOrReplace) inicializa todos los contadores
     const fullEntity = {
       PartitionKey: PARTITION_KEY,
       RowKey: ROW_KEY,
       ...Object.fromEntries(COUNTER_KEYS.map((k) => [k, current[k] || 0])),
       [eventName]: nextVal,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso,
     };
     const putResp = await tableRequest(cfg, "PUT", path, fullEntity);
-    if (!putResp.ok) {
+    if (putResp.ok) {
+      current[eventName] = nextVal;
+      current.total_completed =
+        current.scene_complete_l1 + current.scene_complete_l2 + current.scene_complete_l3;
+      return current;
+    }
+    if (putResp.status !== 412 && putResp.status !== 409) {
       throw new Error(`Azure Table PUT failed (${putResp.status})`);
     }
   }
-  current[eventName] = nextVal;
-  current.total_completed =
-    current.scene_complete_l1 + current.scene_complete_l2 + current.scene_complete_l3;
-  return current;
+
+  throw new Error("Azure Table concurrent update retries exhausted");
 }
 
 module.exports = async function (context, req) {
@@ -166,7 +200,21 @@ module.exports = async function (context, req) {
     }
 
     if (req.method === "POST") {
-      const eventName = typeof req.body?.event === "string" ? req.body.event.trim() : "";
+      let payload = req.body;
+      if (typeof payload === "string") {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          payload = null;
+        }
+      } else if (!payload && typeof req.rawBody === "string") {
+        try {
+          payload = JSON.parse(req.rawBody);
+        } catch {
+          payload = null;
+        }
+      }
+      const eventName = typeof payload?.event === "string" ? payload.event.trim() : "";
       if (!ALLOWED_EVENTS.has(eventName)) {
         context.res = {
           status: 400,

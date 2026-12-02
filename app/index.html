@@ -41,9 +41,12 @@
   </header>
 
   <!-- Aviso amable en español (errores controlados y ayudas) -->
-  <div id="notice-banner" class="notice-banner no-print" hidden role="status">
+  <div id="notice-banner" class="notice-banner no-print" hidden role="status" aria-live="polite">
     <span id="notice-text"></span>
-    <button type="button" id="notice-close" class="notice-close" aria-label="Cerrar aviso">✕</button>
+    <div class="notice-actions">
+      <button type="button" id="notice-action" class="btn-primary-soft btn-xs" hidden></button>
+      <button type="button" id="notice-close" class="notice-close" aria-label="Cerrar aviso">✕</button>
+    </div>
   </div>
 
   <!-- =====================================================================
@@ -197,7 +200,7 @@
           </div>
         </div>
 
-        <div id="feedback-box" class="feedback-box" hidden role="status"></div>
+        <div id="feedback-box" class="feedback-box" hidden role="status" aria-live="polite"></div>
 
         <!-- Pestañas por personaje -->
         <div id="actor-tabs" class="actor-tabs" role="tablist" aria-label="Personajes de la escena"></div>
@@ -285,6 +288,15 @@
     </div>
 
     <div class="qr-config-bar">
+      <div class="print-edition-row">
+        <span class="qr-label print-edition-label">Edición del libro imprimible:</span>
+        <div class="print-edition-switcher" role="group" aria-label="Edición del libro imprimible">
+          <button type="button" id="print-ed-standard" class="print-ed-btn is-active" data-print-edition="standard" aria-pressed="true">📖 Edición estándar</button>
+          <button type="button" id="print-ed-easy" class="print-ed-btn" data-print-edition="easy" aria-pressed="false">🌿 Edición Lectura fácil</button>
+        </div>
+      </div>
+      <p id="print-edition-hint" class="qr-hint print-edition-hint"></p>
+
       <label for="qr-base-url" class="qr-label">Dirección web a la que apuntan los QR:</label>
       <div class="qr-url-row">
         <input type="url" id="qr-base-url" class="qr-url-input" placeholder="https://piensacuentos.magicsteam.org/">
@@ -298,7 +310,20 @@
     <div id="print-qr-grid" class="qr-grid"></div>
   </dialog>
 
-  <!-- Contenedor invisible en pantalla y visible únicamente al imprimir (@media print) -->
+  <!-- Barra superior de vista de impresión en pantalla (oculta al imprimir) -->
+  <div id="print-preview-bar" class="print-preview-bar no-print" hidden role="region" aria-label="Controles de vista de impresión">
+    <div class="print-preview-info">
+      <strong id="print-preview-title">Vista de impresión del libro</strong>
+      <span id="print-preview-sub">Si el cuadro de impresión no se abrió solo, pulsa el botón o Ctrl+P / ⌘+P.</span>
+    </div>
+    <div class="print-preview-actions">
+      <button type="button" id="print-preview-trigger" class="btn-primary">🖨️ Imprimir / Guardar en PDF</button>
+      <button type="button" id="print-preview-back-modal" class="btn-soft">⚙ Cambiar edición o QR</button>
+      <button type="button" id="print-preview-close" class="btn-soft">← Volver al cuento</button>
+    </div>
+  </div>
+
+  <!-- Contenedor del libro imprimible (visible en vista de impresión y al imprimir vía @media print) -->
   <div id="print-book-root" class="print-only" aria-hidden="true"></div>
 
   <script type="module" src="./js/main.js"></script>

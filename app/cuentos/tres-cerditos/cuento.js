@@ -40,6 +40,42 @@ function funnyReply(text) {
   return { ok: false, funny: true, msg: text };
 }
 
+function isLoopBlock(block) {
+  return block?.type === "repeat" || block?.type === "repeat_until" || block?.type === "forever";
+}
+
+function findEmptyLoops(blocks = []) {
+  const out = [];
+  for (const b of blocks) {
+    if (isLoopBlock(b) && (!Array.isArray(b.children) || b.children.length === 0)) {
+      out.push(b);
+    }
+    if (Array.isArray(b.children)) out.push(...findEmptyLoops(b.children));
+    if (Array.isArray(b.elseChildren)) out.push(...findEmptyLoops(b.elseChildren));
+  }
+  return out;
+}
+
+function hasBlockInLoop(blocks = [], predicate, loopTypes = ["repeat", "repeat_until", "forever"]) {
+  for (const b of blocks) {
+    if (loopTypes.includes(b.type) && Array.isArray(b.children)) {
+      if (flattenBlocks(b.children).some(predicate)) return true;
+    }
+    if (Array.isArray(b.children) && hasBlockInLoop(b.children, predicate, loopTypes)) return true;
+    if (Array.isArray(b.elseChildren) && hasBlockInLoop(b.elseChildren, predicate, loopTypes)) return true;
+  }
+  return false;
+}
+
+function hasBlockOutsideLoops(blocks = [], predicate) {
+  return (blocks || []).some((b) => !isLoopBlock(b) && predicate(b));
+}
+
+function formatDetectiveErrors(errors) {
+  if (errors.length === 1) return errors[0];
+  return `Todavía hay ${errors.length} errores en esta escena: ${errors.map((e, i) => `${i + 1}) ${e}`).join(" ")}`;
+}
+
 export const CUENTO_TRES_CERDITOS = {
   id: "tres-cerditos",
   titulo: "Los 3 cerditos y el lobo nuevo del bosque",
@@ -309,11 +345,16 @@ export const CUENTO_TRES_CERDITOS = {
             const samOk = samBlocks.some((b) => b.type === "say" && /construir|problemas|herramient/i.test(b.text));
             const niaBlocks = flattenBlocks(scripts.nia);
             const niaHasShow = niaBlocks.some((b) => b.type === "show");
-            if (!niaHasShow || !finalState.characters.nia.visible) {
-              return { ok: false, msg: "Nía sigue escondida: quita «esconder» y añade «mostrar» en su pestaña." };
+            const niaHasHide = niaBlocks.some((b) => b.type === "hide");
+            const errors = [];
+            if (niaHasHide || !niaHasShow || !finalState.characters.nia.visible) {
+              errors.push("Nía sigue escondida: quita «esconder» y añade «mostrar» en su pestaña.");
             }
             if (!samOk) {
-              return { ok: false, msg: "Revisa la pestaña de Sam: en el cuento le apasiona construir, no tocar el tambor." };
+              errors.push("Revisa la pestaña de Sam: en el cuento le apasiona construir, no tocar el tambor.");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "¡Impecable trabajo de detective! Los tres hermanos aparecen y cuentan su pasión real." };
           },
@@ -520,14 +561,38 @@ export const CUENTO_TRES_CERDITOS = {
             }
             const flat = flattenBlocks(scripts.leo);
             const hasLoop = flat.some((b) => b.type === "repeat_until" || b.type === "repeat");
+            const isStrawBuild = (b) => b.type === "custom_action" && b.action === "construir casa de paja";
+            const strawInLoop = hasBlockInLoop(scripts.leo, isStrawBuild, ["repeat_until", "repeat"]);
+            const strawOutside = hasBlockOutsideLoops(scripts.leo, isStrawBuild);
+            const emptyBuildLoops = findEmptyLoops(scripts.leo).filter(
+              (b) => b.type === "repeat_until" || b.type === "repeat"
+            );
             if (!hasLoop) {
-              return { ok: false, msg: "Usa un bucle «repetir hasta que» para construir la casa sin repetir bloques a mano." };
+              return {
+                ok: false,
+                msg: "Usa un bucle «repetir hasta que» y mete «construir casa de paja» dentro (pulsando «+ añadir aquí dentro») para construir la casa sin repetir bloques a mano.",
+              };
             }
-            if ((finalState.props.paja || 0) < 3) {
-              return { ok: false, msg: "Mete «construir casa de paja» dentro del bucle para terminar la casa." };
+            if (emptyBuildLoops.length && strawOutside) {
+              return {
+                ok: false,
+                msg: "El bloque «construir casa de paja» quedó fuera del bucle. Pulsa «+ añadir aquí dentro» en el bloque naranja y después toca «construir casa de paja» en la paleta.",
+              };
+            }
+            if (!strawInLoop || (finalState.props.paja || 0) < 3) {
+              return {
+                ok: false,
+                msg: "Mete «construir casa de paja» dentro del bucle pulsando «+ añadir aquí dentro» del bloque naranja y después tocando el bloque en la paleta.",
+              };
             }
             if (!finalState.props.musica) {
-              return { ok: false, msg: "¡Casa terminada! Ahora añade «tocar música» para que Leo celebre con su tambor." };
+              const emptyForever = findEmptyLoops(scripts.leo).some((b) => b.type === "forever");
+              return {
+                ok: false,
+                msg: emptyForever
+                  ? "¡Casa terminada! Ahora pulsa «+ añadir aquí dentro» del bucle «por siempre» y toca «tocar música» para que Leo celebre con su tambor."
+                  : "¡Casa terminada! Ahora añade «tocar música» para que Leo celebre con su tambor.",
+              };
             }
             return { ok: true, msg: "¡Programación de nivel experto! Bucle de construcción y música funcionando." };
           },
@@ -633,11 +698,15 @@ export const CUENTO_TRES_CERDITOS = {
             }
             const flat = flattenBlocks(scripts.sam);
             const hasHammer = flat.some((b) => b.type === "play_sound" && b.sound === "Martillo");
+            const errors = [];
             if ((finalState.props.madera || 0) < 3) {
-              return { ok: false, msg: "Aún falta que Sam construya la «casa de madera»." };
+              errors.push("Aún falta que Sam construya la «casa de madera».");
             }
             if (!hasHammer) {
-              return { ok: false, msg: "Cambia el sonido «Barro» por «Martillo»." };
+              errors.push("Cambia el sonido «Barro» por «Martillo».");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "¡Doble bug cazado! Casa de madera y martillo sincronizados." };
           },
@@ -664,10 +733,23 @@ export const CUENTO_TRES_CERDITOS = {
             const flat = flattenBlocks(scripts.sam);
             const hasThink = flat.some((b) => b.type === "think");
             const hasLoop = flat.some((b) => b.type === "repeat_until" || b.type === "repeat");
+            const isWoodBuild = (b) => b.type === "custom_action" && b.action === "construir casa de madera";
+            const woodInLoop = hasBlockInLoop(scripts.sam, isWoodBuild, ["repeat_until", "repeat"]);
+            const woodOutside = hasBlockOutsideLoops(scripts.sam, isWoodBuild);
+            const emptyLoops = findEmptyLoops(scripts.sam);
             const hasHammer = flat.some((b) => b.type === "play_sound" && b.sound === "Martillo");
             if (!hasThink) return { ok: false, msg: "Añade un bloque «pensar» al principio para que Sam diseñe sus planos." };
-            if (!hasLoop || (finalState.props.madera || 0) < 3) {
-              return { ok: false, msg: "Usa un bucle con «construir casa de madera» dentro para levantar toda la cabaña." };
+            if (emptyLoops.length && woodOutside) {
+              return {
+                ok: false,
+                msg: "El bloque «construir casa de madera» quedó fuera del bucle. Pulsa «+ añadir aquí dentro» del bloque naranja y después toca «construir casa de madera» en la paleta.",
+              };
+            }
+            if (!hasLoop || !woodInLoop || (finalState.props.madera || 0) < 3) {
+              return {
+                ok: false,
+                msg: "Usa un bucle y mete «construir casa de madera» dentro (pulsando «+ añadir aquí dentro» del bloque naranja) para levantar toda la cabaña.",
+              };
             }
             if (!hasHammer) return { ok: false, msg: "Añade el sonido «Martillo» dentro del bucle." };
             return { ok: true, msg: "¡Gran obra de ingeniería de Sam construida desde cero!" };
@@ -801,11 +883,15 @@ export const CUENTO_TRES_CERDITOS = {
             }
             const flat = flattenBlocks(scripts.nia);
             const hasPlantSound = flat.some((b) => b.type === "play_sound" && b.sound === "Plantar");
+            const errors = [];
             if ((finalState.props.ladrillosHechos || 0) < 1) {
-              return { ok: false, msg: "El bloque «repetir 0 veces» no fabricó ningún ladrillo ecológico. ¡Sube ese número!" };
+              errors.push("El bloque «repetir 0 veces» no fabricó ningún ladrillo ecológico. ¡Sube ese número!");
             }
             if (!hasPlantSound) {
-              return { ok: false, msg: "Al poner plantas suena «Martillo» en vez de «Plantar». Cámbialo." };
+              errors.push("Al poner plantas suena «Martillo» en vez de «Plantar». Cámbialo.");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "¡Excelente! Ladrillos ecológicos fabricados y tejado verde completado." };
           },
@@ -830,15 +916,42 @@ export const CUENTO_TRES_CERDITOS = {
             { type: "play_sound", sound: "Plantar" },
             { type: "custom_action", action: "poner pizzas en tejado" },
           ],
-          check: (_scripts, finalState) => {
+          check: (scripts, finalState) => {
             if (finalState.props.tejadoPizzas) {
               return funnyReply("¡Tejado de pizzas recién horneadas! Qué risa, pero cambia las pizzas por plantas.");
+            }
+            const list = scripts.nia || [];
+            const isBrick = (b) => b.type === "custom_action" && b.action === "hacer ladrillo ecológico";
+            const isHouse = (b) => b.type === "custom_action" && b.action === "construir casa";
+            const isPlant = (b) => b.type === "custom_action" && b.action === "poner planta en tejado";
+            const brickInLoop = hasBlockInLoop(list, isBrick, ["repeat", "repeat_until"]);
+            const houseInLoop = hasBlockInLoop(list, isHouse, ["repeat", "repeat_until"]);
+            const plantInLoop = hasBlockInLoop(list, isPlant, ["repeat", "repeat_until"]);
+            const anyActionOutside =
+              hasBlockOutsideLoops(list, isBrick) ||
+              hasBlockOutsideLoops(list, isHouse) ||
+              hasBlockOutsideLoops(list, isPlant);
+            const emptyLoops = findEmptyLoops(list);
+            if (emptyLoops.length && anyActionOutside) {
+              return {
+                ok: false,
+                msg: "Algún bloque de construcción ha quedado fuera de su bucle. Pulsa «+ añadir aquí dentro» en cada bloque naranja y luego toca el bloque de la paleta para meterlo dentro.",
+              };
+            }
+            if (!brickInLoop) {
+              return {
+                ok: false,
+                msg: "El primer bucle «repetir» necesita «hacer ladrillo ecológico» dentro: pulsa «+ añadir aquí dentro» y toca ese bloque en la paleta.",
+              };
             }
             if ((finalState.props.ladrillosHechos || 0) < 2) {
               return { ok: false, msg: "Configura el primer bucle «repetir» (mínimo 2 veces) y mete «hacer ladrillo ecológico» dentro." };
             }
-            if ((finalState.props.ladrillo || 0) < 4) {
-              return { ok: false, msg: "Completa los otros dos bucles con «construir casa» y «poner planta en tejado»." };
+            if (!houseInLoop || !plantInLoop || (finalState.props.ladrillo || 0) < 4) {
+              return {
+                ok: false,
+                msg: "Completa los otros dos bucles pulsando «+ añadir aquí dentro» en cada uno para meter «construir casa» y «poner planta en tejado».",
+              };
             }
             return { ok: true, msg: "¡Impresionante! Has rellenado y coordinado tres bucles encadenados." };
           },
@@ -940,13 +1053,25 @@ export const CUENTO_TRES_CERDITOS = {
             { type: "move_steps", steps: 25 },
             { type: "custom_action", action: "hacer voltereta loca" },
           ],
-          check: (_scripts, finalState) => {
+          check: (scripts, finalState) => {
             if (finalState.props.locuraUsada === "voltereta") {
               return funnyReply("¡Qué mareo de volteretas! Cámbialo por pasos hacia delante para avanzar.");
             }
-            if (!finalState.characters.lupo.visible) return { ok: false, msg: "Lupo está escondido: añade «mostrar»." };
-            if (finalState.characters.lupo.x <= -100) {
-              return { ok: false, msg: "Lupo fue hacia atrás porque los pasos son negativos (-25). Pon +25." };
+            const flat = flattenBlocks(scripts.lupo);
+            const hasHide = flat.some((b) => b.type === "hide");
+            const hasShow = flat.some((b) => b.type === "show");
+            const hasNegSteps = flat.some((b) => b.type === "move_steps" && Number(b.steps) < 0);
+            const errors = [];
+            if (hasHide) {
+              errors.push("Lupo tiene un bloque «esconder» al principio: quítalo y pon «mostrar» para que aparezca.");
+            } else if (!hasShow && !finalState.characters.lupo.visible) {
+              errors.push("Lupo está escondido: añade el bloque «mostrar» al principio.");
+            }
+            if (hasNegSteps || finalState.characters.lupo.x <= -100) {
+              errors.push("Lupo camina hacia atrás porque los pasos son negativos (-25): cámbialo a un número positivo como +25.");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "¡Genial! Los números positivos mueven hacia la derecha y los negativos hacia la izquierda." };
           },
@@ -970,13 +1095,56 @@ export const CUENTO_TRES_CERDITOS = {
             if (finalState.props.locuraUsada === "voltereta") {
               return funnyReply("¡Jajaja, Lupo girando cabeza abajo! Para completar el reto hazle caminar con un bucle.");
             }
-            const flat = flattenBlocks(scripts.lupo);
+            const list = scripts.lupo || [];
+            const flat = flattenBlocks(list);
             const hasLoop = flat.some((b) => b.type === "repeat");
+            const isMove = (b) => b.type === "move_steps";
+            const hasMoveInLoop = hasBlockInLoop(list, isMove, ["repeat"]);
+            const hasMoveOutside = hasBlockOutsideLoops(list, isMove);
+            const hasEmptyRepeat = findEmptyLoops(list).some((b) => b.type === "repeat");
             const hasThink = flat.some((b) => b.type === "think");
-            if (!finalState.characters.lupo.visible || finalState.characters.lupo.x <= -40) {
-              return { ok: false, msg: "Haz que Lupo se muestre y avance hasta el centro del camino." };
+
+            if (list.length <= 1) {
+              return {
+                ok: false,
+                msg: "El guion de Lupo está vacío. Añade bloques desde la paleta de abajo (empezando por «mostrar», un bucle «repetir» y «mover» dentro) y pulsa ⚑.",
+              };
             }
-            if (!hasLoop) return { ok: false, msg: "Usa un bucle «repetir» para moverlo paso a paso." };
+            if (hasEmptyRepeat && hasMoveOutside) {
+              return {
+                ok: false,
+                msg: "El bloque «mover» ha quedado fuera del bucle «repetir», por eso Lupo solo da un paso. Para meterlo dentro, pulsa «+ añadir aquí dentro» en el bloque naranja «repetir» y después toca «mover 25 pasos» en la paleta.",
+              };
+            }
+            if (hasEmptyRepeat && !hasMoveInLoop) {
+              return {
+                ok: false,
+                msg: "El bucle «repetir» está vacío. Pulsa «+ añadir aquí dentro» en el bloque naranja «repetir» y después toca «mover 25 pasos» en la paleta.",
+              };
+            }
+            if (!hasLoop) {
+              return {
+                ok: false,
+                msg: hasMoveOutside
+                  ? "Añade un bucle «repetir» y mete el bloque «mover» dentro pulsando «+ añadir aquí dentro» del bloque naranja y después «mover 25 pasos» en la paleta."
+                  : "Usa un bucle «repetir» y mete «mover 25 pasos» dentro (pulsando «+ añadir aquí dentro») para mover a Lupo paso a paso.",
+              };
+            }
+            if (!hasMoveInLoop) {
+              return {
+                ok: false,
+                msg: "El bloque «mover» tiene que ir dentro del bucle «repetir»: pulsa «+ añadir aquí dentro» en el bloque naranja y después toca «mover 25 pasos» en la paleta.",
+              };
+            }
+            if (!finalState.characters.lupo.visible) {
+              return { ok: false, msg: "Lupo sigue escondido: añade el bloque «mostrar» para que se vea en el camino." };
+            }
+            if (finalState.characters.lupo.x <= -40) {
+              return {
+                ok: false,
+                msg: "Lupo todavía no ha llegado al centro del camino. Comprueba que «repetir» tenga al menos 5 o 6 vueltas y pasos positivos (como 25).",
+              };
+            }
             if (!hasThink) return { ok: false, msg: "Añade un bloque «pensar» para mostrar qué siente Lupo por dentro." };
             return { ok: true, msg: "¡Escena de Lupo programada de principio a fin!" };
           },
@@ -1092,11 +1260,15 @@ export const CUENTO_TRES_CERDITOS = {
             if (finalState.props.locuraUsada) {
               return funnyReply("¡Fiesta disco con gafas de estrella! Muy gracioso, pero corrige a «asustado» y «cerrar puerta».");
             }
+            const errors = [];
             if (finalState.characters.leo.costume !== "asustado") {
-              return { ok: false, msg: "Leo sigue sin ponerse «asustado»." };
+              errors.push("Leo sigue sin ponerse «asustado».");
             }
             if (finalState.props.puerta !== "cerrada") {
-              return { ok: false, msg: "Falta que Leo ejecute «cerrar puerta»." };
+              errors.push("Falta que Leo ejecute «cerrar puerta».");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "¡Muy buen ojo lector! La animación ya coincide con la historia." };
           },
@@ -1152,11 +1324,24 @@ export const CUENTO_TRES_CERDITOS = {
             const noKids = ifBlk?.elseChildren || [];
             const yesOk = yesKids.some((b) => b.type === "custom_action" && b.action === "tocar música");
             const noOk = noKids.some((b) => b.type === "custom_action" && b.action === "cerrar puerta");
+            const topLevelActions = (scripts.leo || []).filter((b) => b.type === "custom_action");
             if (!yesOk) {
-              return { ok: false, msg: "Rellena la rama superior (SÍ) con «tocar música» para cuando Leo no tiene prejuicios." };
+              const outsideMusic = topLevelActions.some((b) => b.action === "tocar música");
+              return {
+                ok: false,
+                msg: outsideMusic
+                  ? "El bloque «tocar música» quedó fuera del condicional. Pulsa «+ añadir aquí dentro» en la rama superior (SÍ) y después toca «tocar música» en la paleta."
+                  : "Rellena la rama superior (SÍ) pulsando «+ añadir aquí dentro» y tocando «tocar música» para cuando Leo no tiene prejuicios.",
+              };
             }
             if (!noOk) {
-              return { ok: false, msg: "Rellena también la rama inferior (SI NO) con «cerrar puerta» para la historia original." };
+              const outsideClose = topLevelActions.some((b) => b.action === "cerrar puerta");
+              return {
+                ok: false,
+                msg: outsideClose
+                  ? "El bloque «cerrar puerta» quedó fuera del condicional. Pulsa «+ añadir en «si no»» en la rama inferior y después toca «cerrar puerta» en la paleta."
+                  : "Rellena también la rama inferior (SI NO) pulsando «+ añadir en «si no»» y tocando «cerrar puerta» para la historia original.",
+              };
             }
             if (!finalState.props.sinPrejuicios) {
               return {
@@ -1279,11 +1464,15 @@ export const CUENTO_TRES_CERDITOS = {
             }
             const samIdxClose = scripts.sam.findIndex((b) => b.type === "custom_action" && b.action === "cerrar puerta");
             const samIdxSay = scripts.sam.findIndex((b) => b.type === "say");
-            if (samIdxClose < samIdxSay) {
-              return { ok: false, msg: "Sam cerró la puerta antes de decir su frase. Mueve «cerrar puerta» debajo de «decir»." };
+            const errors = [];
+            if (samIdxClose < 0 || samIdxSay < 0 || samIdxClose < samIdxSay) {
+              errors.push("Sam cerró la puerta antes de decir su frase. Mueve «cerrar puerta» debajo de «decir».");
             }
             if (finalState.characters.lupo.costume !== "triste") {
-              return { ok: false, msg: "Mira la pestaña de Lupo: al sentirse solo se pone «triste», no «alegre»." };
+              errors.push("Mira la pestaña de Lupo: al sentirse solo se pone «triste», no «alegre».");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "¡Secuencia y emociones perfectas!" };
           },
@@ -1339,8 +1528,18 @@ export const CUENTO_TRES_CERDITOS = {
             const noKids = ifBlk?.elseChildren || [];
             const yesOk = yesKids.some((b) => b.type === "set_costume" && b.costume === "alegre") && yesKids.some((b) => b.type === "say");
             const noOk = noKids.some((b) => b.type === "custom_action" && b.action === "cerrar puerta");
-            if (!yesOk) return { ok: false, msg: "En la rama SÍ pon a Sam «alegre» y un diálogo invitando a Lupo a aprender." };
-            if (!noOk) return { ok: false, msg: "En la rama SI NO incluye «cerrar puerta» para el caso original." };
+            if (!yesOk) {
+              return {
+                ok: false,
+                msg: "En la rama SÍ pulsa «+ añadir aquí dentro» y añade a Sam «alegre» junto con un diálogo invitando a Lupo a aprender.",
+              };
+            }
+            if (!noOk) {
+              return {
+                ok: false,
+                msg: "En la rama SI NO pulsa «+ añadir en «si no»» e incluye «cerrar puerta» para el caso original.",
+              };
+            }
             if (!finalState.props.sinPrejuicios) {
               return { ok: false, msg: "¡Muy bien montado! Activa el interruptor para probar el taller de carpintería con Lupo." };
             }
@@ -1453,11 +1652,15 @@ export const CUENTO_TRES_CERDITOS = {
             if (finalState.props.sopaCalcetines) {
               return funnyReply("¡Sopa de calcetines! Qué menú tan loco, pero Nía sirve limonada.");
             }
+            const errors = [];
             if (finalState.props.puerta === "cerrada" || !finalState.props.limonada) {
-              return { ok: false, msg: "Nía todavía cierra la puerta en vez de «servir limonada»." };
+              errors.push("Nía todavía cierra la puerta en vez de «servir limonada».");
             }
             if (finalState.characters.nia.costume !== "curiosa" && finalState.characters.nia.costume !== "alegre") {
-              return { ok: false, msg: "Cambia la cara enfadada de Nía por «curiosa»." };
+              errors.push("Cambia la cara enfadada de Nía por «curiosa».");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "¡Cazado! Comprobaste la animación contra el cuento y restauraste la empatía de Nía." };
           },
@@ -1811,11 +2014,15 @@ export const CUENTO_TRES_CERDITOS = {
             if (finalState.props.piscinaGelatina) {
               return funnyReply("¡Piscina de gelatina! Divertidísima, pero para validar llénala de agua y añade «detener todos».");
             }
+            const errors = [];
             if ((finalState.props.piscina || 0) < 3) {
-              return { ok: false, msg: "La piscina todavía no está llena: cambia el 0 del bucle «repetir» a 3." };
+              errors.push("La piscina todavía no está llena: cambia el 0 del bucle «repetir» a 3.");
             }
             if (!finalState.props.celebracion) {
-              return { ok: false, msg: "Falta añadir el bloque «detener todos» al final para cerrar el programa." };
+              errors.push("Falta añadir el bloque «detener todos» al final para cerrar el programa.");
+            }
+            if (errors.length) {
+              return { ok: false, msg: formatDetectiveErrors(errors) };
             }
             return { ok: true, msg: "🏆 ¡Detective experto! Piscina llena y programa cerrado con «detener todos»." };
           },
@@ -1842,14 +2049,28 @@ export const CUENTO_TRES_CERDITOS = {
             { type: "set_costume", costume: "alegre" },
             { type: "stop_all" },
           ],
-          check: (_scripts, finalState) => {
+          check: (scripts, finalState) => {
             if (finalState.props.piscinaGelatina) {
               return funnyReply(
                 "¡Fiesta de gelatina gigante! Menudas risas; cuando quieras cerrar el cuento oficial, llena la piscina de agua y añade «detener todos»."
               );
             }
-            if ((finalState.props.piscina || 0) < 3) {
-              return { ok: false, msg: "Añade un bucle con «construir piscina» en Lupo para llenar la piscina vecinal." };
+            const list = scripts.lupo || [];
+            const isPool = (b) => b.type === "custom_action" && b.action === "construir piscina";
+            const poolInLoop = hasBlockInLoop(list, isPool, ["repeat_until", "repeat"]);
+            const poolOutside = hasBlockOutsideLoops(list, isPool);
+            const emptyLoops = findEmptyLoops(list);
+            if (emptyLoops.length && poolOutside) {
+              return {
+                ok: false,
+                msg: "El bloque «construir piscina» quedó fuera del bucle. Pulsa «+ añadir aquí dentro» en el bloque naranja y después toca «construir piscina» en la paleta.",
+              };
+            }
+            if ((finalState.props.piscina || 0) < 3 || (emptyLoops.length && !poolInLoop)) {
+              return {
+                ok: false,
+                msg: "Añade un bucle «repetir hasta que piscina llena» en Lupo, pulsa «+ añadir aquí dentro» y toca «construir piscina» para llenar la piscina vecinal.",
+              };
             }
             if (!finalState.props.celebracion) {
               return { ok: false, msg: "¡Piscina lista! Solo falta cerrar el programa con «detener todos»." };

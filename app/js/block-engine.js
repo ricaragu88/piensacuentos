@@ -575,6 +575,32 @@ export function flattenBlocks(blocks = []) {
   return out;
 }
 
+/** Devuelve el primer bucle o rama condicional vacía (para sugerencias en Nivel 3) */
+export function findEmptyContainerBranch(blocks = []) {
+  for (const b of blocks) {
+    const shape = BLOCK_DEFS[b.type]?.shape;
+    if (shape === "c-block") {
+      if (!Array.isArray(b.children) || b.children.length === 0) {
+        return { block: b, branch: "children", kind: "loop" };
+      }
+      const nested = findEmptyContainerBranch(b.children);
+      if (nested) return nested;
+    } else if (shape === "e-block") {
+      if (!Array.isArray(b.children) || b.children.length === 0) {
+        return { block: b, branch: "children", kind: "if_then" };
+      }
+      const nestedThen = findEmptyContainerBranch(b.children);
+      if (nestedThen) return nestedThen;
+      if (!Array.isArray(b.elseChildren) || b.elseChildren.length === 0) {
+        return { block: b, branch: "elseChildren", kind: "if_else" };
+      }
+      const nestedElse = findEmptyContainerBranch(b.elseChildren);
+      if (nestedElse) return nestedElse;
+    }
+  }
+  return null;
+}
+
 function createSelect(options, value, editable, ariaLabel, onChange) {
   if (!editable) {
     const pill = document.createElement("span");
@@ -866,6 +892,7 @@ export function renderBlockStack({
   allowEdit = false,
   selectedSlotUid = null,
   insertTarget = null,
+  nudgeEmptyUid = null,
   liveRegion = null,
   onSelectSlot = null,
   onChange = null,
@@ -1075,12 +1102,16 @@ export function renderBlockStack({
 
         if (level === 3 && onAddInsideContainer) {
           const isTarget = insertTarget?.containerUid === block.uid && insertTarget?.branch === "children";
+          const isEmpty = block.children.length === 0;
+          const isNudged = isEmpty && nudgeEmptyUid === block.uid;
           const addHint = document.createElement("button");
           addHint.type = "button";
-          addHint.className = `blk-mouth-add${isTarget ? " is-active-target" : ""}`;
+          addHint.className = `blk-mouth-add${isTarget ? " is-active-target" : isEmpty ? " is-empty-hint" : ""}${isNudged ? " is-empty-nudge" : ""}`;
           addHint.textContent = isTarget
             ? "📍 Listo: toca un bloque abajo para meterlo aquí"
-            : "+ añadir aquí dentro";
+            : isEmpty
+              ? "✨ + añadir aquí dentro"
+              : "+ añadir aquí dentro";
           addHint.addEventListener("click", (e) => {
             e.stopPropagation();
             onAddInsideContainer(block.uid, "children");
@@ -1134,12 +1165,16 @@ export function renderBlockStack({
 
           if (level === 3 && onAddInsideContainer) {
             const isElseTarget = insertTarget?.containerUid === block.uid && insertTarget?.branch === "elseChildren";
+            const isElseEmpty = block.elseChildren.length === 0;
+            const isElseNudged = isElseEmpty && nudgeEmptyUid === block.uid;
             const addElse = document.createElement("button");
             addElse.type = "button";
-            addElse.className = `blk-mouth-add${isElseTarget ? " is-active-target" : ""}`;
+            addElse.className = `blk-mouth-add${isElseTarget ? " is-active-target" : isElseEmpty ? " is-empty-hint" : ""}${isElseNudged ? " is-empty-nudge" : ""}`;
             addElse.textContent = isElseTarget
               ? "📍 Listo: toca un bloque abajo para meterlo en «si no»"
-              : "+ añadir en «si no»";
+              : isElseEmpty
+                ? "✨ + añadir en «si no»"
+                : "+ añadir en «si no»";
             addElse.addEventListener("click", (e) => {
               e.stopPropagation();
               onAddInsideContainer(block.uid, "elseChildren");

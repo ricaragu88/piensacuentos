@@ -19,15 +19,22 @@ body {
 }
 
 .no-print,
-dialog {
+dialog,
+dialog[open],
+dialog::backdrop {
   display: none !important;
 }
 
-.print-only {
+.print-only,
+html.is-print-preview #print-book-root.print-only {
   display: block !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
-.print-page {
+.print-page,
+html.is-print-preview .print-page {
   break-after: page;
   page-break-after: always;
   min-height: 256mm;
@@ -38,6 +45,8 @@ dialog {
   border-radius: 12pt;
   padding: 12mm;
   background: #fffdf8;
+  box-shadow: none !important;
+  margin-bottom: 0 !important;
 }
 
 .print-page:last-child {
@@ -129,6 +138,22 @@ dialog {
   font-size: 14pt;
   line-height: 1.65;
   color: #1e293b;
+}
+
+.print-page.is-easy-read .print-scene-text-easy {
+  margin: 5mm 0;
+  font-size: 15pt;
+  line-height: 1.75;
+  color: #0f172a;
+}
+
+.print-easy-line {
+  margin: 0 0 2.6mm;
+  padding-left: 3.5mm;
+  border-left: 2.2pt solid #14b8a6;
+}
+.print-easy-line:last-child {
+  margin-bottom: 0;
 }
 
 html[data-font-mode="mayusculas"] .print-scene-text {

@@ -5,6 +5,7 @@
  */
 
 const sessionSent = new Set();
+const pendingWrites = new Set();
 
 function isLocalRuntime() {
   if (typeof window === "undefined") return true;
@@ -13,29 +14,50 @@ function isLocalRuntime() {
 }
 
 export function trackImpactEvent(eventName, { oncePerSession = false } = {}) {
-  if (isLocalRuntime()) return;
+  if (isLocalRuntime() || !eventName) return Promise.resolve(false);
   if (oncePerSession) {
-    if (sessionSent.has(eventName)) return;
+    if (sessionSent.has(eventName)) return Promise.resolve(false);
     sessionSent.add(eventName);
   }
   try {
-    fetch("/api/impact", {
+    const req = fetch("/api/impact", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ event: eventName }),
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then((resp) => {
+        if (!resp.ok && oncePerSession) sessionSent.delete(eventName);
+        return resp.ok;
+      })
+      .catch(() => {
+        if (oncePerSession) sessionSent.delete(eventName);
+        return false;
+      })
+      .finally(() => {
+        pendingWrites.delete(req);
+      });
+    pendingWrites.add(req);
+    return req;
   } catch {
-    // Nunca interrumpir la experiencia infantil
+    if (oncePerSession) sessionSent.delete(eventName);
+    return Promise.resolve(false);
   }
 }
 
 export async function fetchImpactSummary() {
   if (isLocalRuntime()) return null;
   try {
+    if (pendingWrites.size > 0) {
+      await Promise.race([
+        Promise.allSettled(Array.from(pendingWrites)),
+        new Promise((resolve) => window.setTimeout(resolve, 1500)),
+      ]);
+    }
     const resp = await fetch("/api/impact", {
       method: "GET",
       headers: { Accept: "application/json" },
+      cache: "no-store",
     });
     if (!resp.ok) return null;
     const data = await resp.json();

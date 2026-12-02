@@ -63,62 +63,160 @@ function summarizeSceneBlocks(scene) {
   return lines;
 }
 
-export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene }) {
+function safeQrSvg(url, opts) {
+  try {
+    return qrToSvgString(url, opts);
+  } catch {
+    return qrToSvgString("https://piensacuentos.magicsteam.org/", opts);
+  }
+}
+
+export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, onSelectEasyRead }) {
   const urlInput = dialogEl.querySelector("#qr-base-url");
   const btnUseMagic = dialogEl.querySelector("#qr-use-magicsteam");
   const btnUseLocal = dialogEl.querySelector("#qr-use-local");
   const btnPrint = dialogEl.querySelector("#print-book-now");
   const cardsContainer = dialogEl.querySelector("#print-qr-grid");
   const hintBox = dialogEl.querySelector("#qr-url-hint");
+  const editionHint = dialogEl.querySelector("#print-edition-hint");
+  const editionBtns = Array.from(dialogEl.querySelectorAll("[data-print-edition]"));
+  const previewBar = document.querySelector("#print-preview-bar");
+  const previewTitle = document.querySelector("#print-preview-title");
+  const btnPreviewPrint = document.querySelector("#print-preview-trigger");
+  const btnPreviewBackModal = document.querySelector("#print-preview-back-modal");
+  const btnPreviewClose = document.querySelector("#print-preview-close");
 
   let activeStory = null;
+  let printEdition = "standard"; // "standard" | "easy"
+  let inPrintPreview = false;
+
+  function enterPrintPreview() {
+    if (!activeStory) return;
+    inPrintPreview = true;
+    document.documentElement.classList.add("is-print-preview");
+    printRootEl.removeAttribute("aria-hidden");
+    if (previewBar) {
+      previewBar.hidden = false;
+      const totalPages = (activeStory.escenas?.length || 0) + 1;
+      const edLabel = printEdition === "easy" ? "🌿 Edición Lectura fácil" : "📖 Edición estándar";
+      if (previewTitle) {
+        previewTitle.textContent = `Vista de impresión · ${totalPages} páginas (${edLabel})`;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  function exitPrintPreview() {
+    if (!inPrintPreview) return;
+    inPrintPreview = false;
+    document.documentElement.classList.remove("is-print-preview");
+    printRootEl.setAttribute("aria-hidden", "true");
+    if (previewBar) previewBar.hidden = true;
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && inPrintPreview) {
+      exitPrintPreview();
+    }
+  });
+
+  btnPreviewPrint?.addEventListener("click", () => {
+    window.print();
+  });
+
+  btnPreviewBackModal?.addEventListener("click", () => {
+    exitPrintPreview();
+    if (activeStory) {
+      renderAll();
+      if (dialogEl.open) dialogEl.close();
+      dialogEl.showModal();
+    }
+  });
+
+  btnPreviewClose?.addEventListener("click", () => {
+    exitPrintPreview();
+  });
+
+  function syncEditionButtons() {
+    const isEasy = printEdition === "easy";
+    for (const btn of editionBtns) {
+      const active = btn.dataset.printEdition === printEdition;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+    if (editionHint) {
+      editionHint.textContent = isEasy
+        ? "🌿 Edición Lectura fácil activa: las 11 escenas del libro imprimible usarán frases cortas (una idea por línea), letra más amplia y sus códigos QR."
+        : "📖 Edición estándar activa: las 11 escenas del libro imprimible mostrarán el relato completo y sus códigos QR.";
+    }
+  }
+
+  function setEdition(edition, { userInitiated = false } = {}) {
+    printEdition = edition === "easy" ? "easy" : "standard";
+    syncEditionButtons();
+    if (userInitiated && printEdition === "easy") {
+      onSelectEasyRead?.();
+    }
+    renderAll();
+  }
 
   function renderAll() {
     if (!activeStory) return;
     const baseUrl = normalizeBaseUrl(urlInput.value);
     const isLocal = /127\.0\.0\.1|localhost/i.test(baseUrl);
     hintBox.textContent = isLocal
-      ? "Modo pruebas locales: los enlaces funcionarán en este ordenador. Antes de imprimir el libro definitivo para familias, pulsa «Usar magicsteam.org»."
+      ? "Modo pruebas locales: los enlaces funcionarán en este ordenador. Antes de imprimir el libro definitivo para familias, pulsa «Usar piensacuentos.magicsteam.org»."
       : `Listo para imprenta y aula: cada QR abrirá directamente su escena en ${baseUrl}`;
 
     cardsContainer.innerHTML = "";
     printRootEl.innerHTML = "";
 
     // Portada del libro imprimible
-    const isEasyRead = Boolean(store.getState().easyRead);
+    const isEasyRead = printEdition === "easy";
     const coverPage = document.createElement("section");
-    coverPage.className = "print-page print-cover";
+    coverPage.className = `print-page print-cover${isEasyRead ? " is-easy-read" : ""}`;
     const coverUrl = buildSceneUrl(baseUrl, activeStory.id, activeStory.escenas[0].id);
     const safeCoverUrl = escapeHtml(coverUrl);
+    const coverSub = isEasyRead
+      ? "Edición en Lectura fácil con frases cortas. Escanea cada código QR para programar la escena."
+      : "Lee el cuento, escanea el código QR de cada página y programa la historia por bloques.";
     coverPage.innerHTML = `
-      <div class="print-cover-badge">MagicSTEAM · Piensacuentos${isEasyRead ? " · Lectura fácil" : ""}</div>
+      <div class="print-cover-badge">MagicSTEAM · Piensacuentos${isEasyRead ? " · 🌿 Edición Lectura fácil" : ""}</div>
       <h1 class="print-cover-title">${escapeHtml(activeStory.titulo)}</h1>
-      <p class="print-cover-sub">Lee el cuento, escanea el código QR de cada página y programa la historia por bloques.</p>
+      <p class="print-cover-sub">${escapeHtml(coverSub)}</p>
       <div class="print-cover-art">${renderStageSvg(activeStory.escenas[0].printState || activeStory.escenas[0].initialState, { title: activeStory.titulo })}</div>
       <div class="print-cover-qr">
-        <div class="print-qr-box">${qrToSvgString(coverUrl, { title: "QR Portada" })}</div>
+        <div class="print-qr-box">${safeQrSvg(coverUrl, { title: "QR Portada" })}</div>
         <div>
           <strong>Empieza el cuento interactivo</strong>
           <div class="print-url-small">${safeCoverUrl}</div>
         </div>
       </div>
-      <footer class="print-footer">${escapeHtml(activeStory.autores)} · Edición en papel sincronizada con QR</footer>
+      <footer class="print-footer">${escapeHtml(activeStory.autores)} · ${isEasyRead ? "Edición Lectura fácil en papel con QR" : "Edición en papel sincronizada con QR"}</footer>
     `;
     printRootEl.append(coverPage);
 
     for (const scene of activeStory.escenas) {
       const sceneUrl = buildSceneUrl(baseUrl, activeStory.id, scene.id);
       const safeSceneUrl = escapeHtml(sceneUrl);
-      const qrSvg = qrToSvgString(sceneUrl, { title: `QR Escena ${scene.numero}: ${scene.titulo}` });
+      const qrSvg = safeQrSvg(sceneUrl, { title: `QR Escena ${scene.numero}: ${scene.titulo}` });
+      const hasEasyLines = Array.isArray(scene.textoFacil) && scene.textoFacil.length > 0;
+      const previewLines = isEasyRead && hasEasyLines ? scene.textoFacil : null;
+      const previewHtml = previewLines
+        ? `<div class="qr-card-preview is-easy">${previewLines
+            .map((ln) => `<p>${escapeHtml(ln)}</p>`)
+            .join("")}</div>`
+        : `<p class="qr-card-preview">${escapeHtml(scene.texto)}</p>`;
 
       // Tarjeta interactiva dentro del modal
       const card = document.createElement("article");
-      card.className = "qr-scene-card";
+      card.className = `qr-scene-card${isEasyRead ? " is-easy-read" : ""}`;
       card.innerHTML = `
         <div class="qr-card-code">${qrSvg}</div>
         <div class="qr-card-info">
-          <div class="qr-card-num">Escena ${scene.numero} · ${escapeHtml(scene.concepto)}</div>
+          <div class="qr-card-num">Escena ${scene.numero} · ${escapeHtml(scene.concepto)}${isEasyRead ? ' <span class="qr-easy-pill">🌿 Lectura fácil</span>' : ""}</div>
           <h2>${escapeHtml(scene.titulo)}</h2>
+          ${previewHtml}
           <p class="qr-card-url" title="${safeSceneUrl}">${safeSceneUrl}</p>
           <div class="qr-card-actions">
             <button type="button" class="btn-soft btn-xs" data-act="png">Descargar PNG</button>
@@ -149,15 +247,17 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene }
 
       // Página del libro para impresión (@media print)
       const printPage = document.createElement("section");
-      printPage.className = "print-page";
+      printPage.className = `print-page${isEasyRead ? " is-easy-read" : ""}`;
       const codeLines = summarizeSceneBlocks({ ...scene, actoresMeta: activeStory.actoresMeta });
       const storyTextHtml =
-        isEasyRead && Array.isArray(scene.textoFacil) && scene.textoFacil.length
-          ? `<div class="print-scene-text">${scene.textoFacil.map((ln) => `<p>${escapeHtml(ln)}</p>`).join("")}</div>`
+        isEasyRead && hasEasyLines
+          ? `<div class="print-scene-text print-scene-text-easy">${scene.textoFacil
+              .map((ln) => `<p class="print-easy-line">${escapeHtml(ln)}</p>`)
+              .join("")}</div>`
           : `<p class="print-scene-text">${escapeHtml(scene.texto)}</p>`;
       printPage.innerHTML = `
         <header class="print-page-header">
-          <span>${escapeHtml(activeStory.titulo)}</span>
+          <span>${escapeHtml(activeStory.titulo)}${isEasyRead ? " · 🌿 Lectura fácil" : ""}</span>
           <span>Escena ${scene.numero} de ${activeStory.escenas.length}</span>
         </header>
         <h2 class="print-scene-title">${scene.numero}. ${escapeHtml(scene.titulo)}</h2>
@@ -165,12 +265,12 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene }
         ${storyTextHtml}
         <div class="print-bottom-row">
           <div class="print-challenge-box">
-            <div class="print-concept-tag">Pensamiento computacional: ${scene.concepto}</div>
-            <p class="print-reto"><strong>Reto en pantalla:</strong> ${scene.levels[1].reto}</p>
+            <div class="print-concept-tag">Pensamiento computacional: ${escapeHtml(scene.concepto)}</div>
+            <p class="print-reto"><strong>Reto en pantalla:</strong> ${escapeHtml(scene.levels[1].reto)}</p>
             <ul class="print-code-hints">
               ${codeLines
                 .slice(0, 3)
-                .map((l) => `<li><strong>${l.actor}:</strong> ${l.summary}</li>`)
+                .map((l) => `<li><strong>${escapeHtml(l.actor)}:</strong> ${escapeHtml(l.summary)}</li>`)
                 .join("")}
             </ul>
           </div>
@@ -182,6 +282,10 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene }
       `;
       printRootEl.append(printPage);
     }
+  }
+
+  for (const btn of editionBtns) {
+    btn.addEventListener("click", () => setEdition(btn.dataset.printEdition, { userInitiated: true }));
   }
 
   urlInput.addEventListener("input", () => {
@@ -203,20 +307,38 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene }
 
   btnPrint.addEventListener("click", () => {
     renderAll();
-    dialogEl.close("print");
-    window.setTimeout(() => window.print(), 120);
+    if (dialogEl.open) dialogEl.close("print");
+    // Mostrar siempre la vista de impresión real del libro en pantalla (12 páginas listas)
+    // y disparar window.print() de forma síncrona dentro del clic para conservar el gesto del usuario.
+    enterPrintPreview();
+    try {
+      window.print();
+    } catch {
+      // El usuario mantiene la vista de impresión abierta para imprimir o pulsar Ctrl+P
+    }
   });
 
   return {
     open(story) {
+      exitPrintPreview();
       activeStory = story;
-      const saved = store.getState().qrBaseUrl;
+      const savedState = store.getState();
+      const saved = savedState.qrBaseUrl;
       urlInput.value =
         saved && saved !== "https://magicsteam.org/piensacuentos/"
           ? saved
           : "https://piensacuentos.magicsteam.org/";
+      printEdition = savedState.easyRead ? "easy" : "standard";
+      syncEditionButtons();
       renderAll();
+      if (dialogEl.open) dialogEl.close();
       dialogEl.showModal();
+    },
+    closePreview() {
+      exitPrintPreview();
+    },
+    getEdition() {
+      return printEdition;
     },
   };
 }

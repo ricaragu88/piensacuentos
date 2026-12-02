@@ -9,6 +9,7 @@ const DEFAULT_STATE = {
   level: 1, // 1 = Explorador, 2 = Detective, 3 = Creador
   fontMode: "imprenta", // "imprenta" | "mayusculas" | "escolar"
   speed: "normal", // "paso" | "lento" | "normal" | "rapido"
+  lastRegularSpeed: "normal", // "lento" | "normal" | "rapido" (velocidad previa al modo Paso a paso)
   easyRead: false, // Modo Lectura Fácil / Calma
   soundCaptions: false, // Subtítulos visuales de efectos sonoros y música
   soundEnabled: true,

@@ -199,6 +199,7 @@ export function initTutorialModal(dialogEl, { onComplete }) {
       };
       setTab(initialTab);
       renderPractice();
+      if (dialogEl.open) dialogEl.close();
       dialogEl.showModal();
     },
   };
