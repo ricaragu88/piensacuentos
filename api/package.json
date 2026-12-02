@@ -1,0 +1,9 @@
+{
+  "name": "piensacuentos-impact-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API serverless en Microsoft Azure Functions para métricas agregadas 100% anónimas de Piensacuentos (cero datos personales).",
+  "engines": {
+    "node": ">=18"
+  }
+}

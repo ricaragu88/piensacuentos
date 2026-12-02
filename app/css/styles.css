@@ -491,6 +491,62 @@ input:focus-visible {
   gap: 1rem;
 }
 
+/* Banda de impacto comunitario anónimo (Microsoft Azure Functions + Table Storage) */
+.impact-strip {
+  margin-top: 1.8rem;
+  padding: 1.05rem 1.25rem;
+  background: linear-gradient(135deg, #f0f9ff 0%, #f0fdf4 100%);
+  border: 2px solid #bae6fd;
+  border-radius: 20px;
+}
+.impact-strip[hidden] {
+  display: none;
+}
+.impact-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+.impact-kicker {
+  font-weight: 800;
+  color: #0369a1;
+  font-size: 0.92rem;
+}
+.impact-privacy {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f766e;
+  background: #ccfbf1;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+}
+.impact-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+}
+.impact-stat {
+  background: #ffffff;
+  border: 1.5px solid #e0f2fe;
+  border-radius: 14px;
+  padding: 0.65rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.impact-stat strong {
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+.impact-stat span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
 /* Chips */
 .chip {
   display: inline-flex;

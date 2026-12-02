@@ -60,6 +60,14 @@ class SoundAndSpeechEngine {
     return this.audioCtx;
   }
 
+  isSpeaking() {
+    if (this.currentAudio && !this.currentAudio.paused) return true;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      return Boolean(window.speechSynthesis.speaking);
+    }
+    return false;
+  }
+
   stopSpeech() {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
