@@ -811,31 +811,85 @@ function renderWolfCharacter(charState) {
   `;
 }
 
-function renderSpeechBubble(sx, sy, text, mode = "say") {
-  if (!text) return "";
-  const lines = wrapLines(text, 25);
-  const longest = Math.max(...lines.map((l) => l.length), 8);
-  const bw = Math.min(250, Math.max(104, longest * 7.8 + 28));
-  const bh = lines.length * 18 + 20;
+function bubblesOverlap(a, b, padX = 8, padY = 8) {
+  return !(
+    a.bx + a.bw + padX <= b.bx ||
+    b.bx + b.bw + padX <= a.bx ||
+    a.by + a.bh + padY <= b.by ||
+    b.by + b.bh + padY <= a.by
+  );
+}
 
-  // Mantener siempre dentro de 640x400
-  const bx = Math.max(12, Math.min(640 - bw - 12, sx - bw / 2));
-  const by = Math.max(10, sy - 76 - bh);
-  const tailX = Math.max(bx + 20, Math.min(bx + bw - 20, sx));
+/**
+ * Distribuye todos los bocadillos activos evitando solapes:
+ * si dos personajes hablan cerca a la vez, eleva automáticamente uno por encima
+ * (estilo cómic) con rabillo limpio apuntando a su personaje.
+ */
+function layoutSpeechBubbles(rawBubbles) {
+  const prepared = rawBubbles
+    .filter((b) => b && b.text)
+    .map((b) => {
+      const lines = wrapLines(b.text, 24);
+      const longest = Math.max(...lines.map((l) => l.length), 8);
+      const bw = Math.min(246, Math.max(96, longest * 7.6 + 26));
+      const bh = lines.length * 17 + 18;
+      const bx = Math.max(10, Math.min(640 - bw - 10, b.sx - bw / 2));
+      const by = Math.max(8, b.sy - 74 - bh);
+      return { ...b, lines, bw, bh, bx, by };
+    })
+    .sort((a, b) => a.sx - b.sx);
+
+  const placed = [];
+  for (const cur of prepared) {
+    let tries = 0;
+    while (tries < 6) {
+      const hit = placed.find((p) => bubblesOverlap(cur, p));
+      if (!hit) break;
+      const liftedY = hit.by - cur.bh - 10;
+      if (liftedY >= 8) {
+        cur.by = liftedY;
+      } else {
+        // Si ya tocó el borde superior, intenta desplazar a derecha o izquierda sin salirse
+        const rightX = hit.bx + hit.bw + 10;
+        const leftX = hit.bx - cur.bw - 10;
+        if (rightX + cur.bw <= 630) {
+          cur.bx = rightX;
+        } else if (leftX >= 10) {
+          cur.bx = leftX;
+        } else {
+          cur.by = Math.min(Math.max(8, cur.sy - 58 - cur.bh), hit.by + hit.bh + 8);
+          break;
+        }
+      }
+      tries++;
+    }
+    placed.push(cur);
+  }
+  return placed;
+}
+
+function renderSpeechBubbleItem(b) {
+  const { sx, sy, bx, by, bw, bh, lines, mode } = b;
+  const tailBaseX = Math.max(bx + 18, Math.min(bx + bw - 18, sx));
+  // Si el bocadillo subió más alto para esquivar otro, prolongamos el puntero suavemente hacia el personaje
+  const distToHead = Math.max(12, sy - 54 - (by + bh));
+  const tailLen = Math.min(34, Math.max(12, distToHead * 0.45));
+  const tipX = Math.max(bx + 10, Math.min(bx + bw - 10, tailBaseX + (sx - tailBaseX) * 0.35));
+  const tipY = by + bh + tailLen;
 
   const linesSvg = lines
     .map(
       (ln, idx) =>
-        `<text x="${bx + bw / 2}" y="${by + 22 + idx * 18}" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1E293B" font-family="Trebuchet MS, Segoe UI, sans-serif">${escapeXml(ln)}</text>`
+        `<text x="${bx + bw / 2}" y="${by + 21 + idx * 17}" text-anchor="middle" font-size="13.2" font-weight="700" fill="#1E293B" font-family="Trebuchet MS, Segoe UI, sans-serif">${escapeXml(ln)}</text>`
     )
     .join("");
 
   if (mode === "think") {
     return `
       <g class="stage-bubble">
-        <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="20" fill="#FFFFFF" stroke="#6366F1" stroke-width="2.6" stroke-dasharray="6 3"/>
-        <circle cx="${tailX}" cy="${by + bh + 8}" r="5.5" fill="#FFFFFF" stroke="#6366F1" stroke-width="2"/>
-        <circle cx="${tailX}" cy="${by + bh + 18}" r="3.2" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.8"/>
+        <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="20" fill="#FFFFFF" stroke="#6366F1" stroke-width="2.5" stroke-dasharray="6 3"/>
+        <circle cx="${tailBaseX}" cy="${by + bh + 8}" r="5.2" fill="#FFFFFF" stroke="#6366F1" stroke-width="2"/>
+        <circle cx="${tipX}" cy="${by + bh + Math.min(24, tailLen)}" r="3.2" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.8"/>
         ${linesSvg}
       </g>
     `;
@@ -843,9 +897,9 @@ function renderSpeechBubble(sx, sy, text, mode = "say") {
 
   return `
     <g class="stage-bubble">
-      <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="14" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5"/>
-      <polygon points="${tailX - 8},${by + bh - 1} ${tailX + 8},${by + bh - 1} ${tailX},${by + bh + 12}" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
-      <rect x="${tailX - 9}" y="${by + bh - 4}" width="18" height="5" fill="#FFFFFF"/>
+      <polygon points="${tailBaseX - 8},${by + bh - 2} ${tailBaseX + 8},${by + bh - 2} ${tipX},${tipY}" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="14" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.4"/>
+      <polygon points="${tailBaseX - 7},${by + bh - 3} ${tailBaseX + 7},${by + bh - 3} ${tipX},${tipY - 2}" fill="#FFFFFF"/>
       ${linesSvg}
     </g>
   `;
@@ -912,7 +966,7 @@ export function renderStageSvg(stageState, { title = "Escena del cuento" } = {})
 
   const order = ["lupo", "leo", "sam", "nia"];
   const charSvgs = [];
-  const bubbleSvgs = [];
+  const rawBubbles = [];
 
   for (const id of order) {
     const ch = characters[id];
@@ -934,9 +988,11 @@ export function renderStageSvg(stageState, { title = "Escena del cuento" } = {})
     `);
 
     if (ch.bubble && ch.bubble.text) {
-      bubbleSvgs.push(renderSpeechBubble(sx, sy, ch.bubble.text, ch.bubble.mode));
+      rawBubbles.push({ id, sx, sy, text: ch.bubble.text, mode: ch.bubble.mode });
     }
   }
+
+  const bubbleSvgs = layoutSpeechBubbles(rawBubbles).map(renderSpeechBubbleItem);
 
   return `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" class="stage-svg" role="img" aria-label="${escapeXml(title)}">

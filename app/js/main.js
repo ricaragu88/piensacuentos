@@ -29,6 +29,7 @@ const SPEED_SCALES = {
 const state = {
   view: "home", // "home" | "reader"
   story: null,
+  dialogueManifest: null,
   sceneIndex: 0,
   level: 1,
   speed: "normal",
@@ -360,6 +361,13 @@ async function openStory(storyId, sceneId = null, level = null) {
   }
 
   state.story = story;
+  state.dialogueManifest = null;
+  fetch(`./cuentos/${story.id}/assets/dialogos/manifest.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m) => {
+      if (state.story?.id === story.id) state.dialogueManifest = m;
+    })
+    .catch(() => {});
   state.level = [1, 2, 3].includes(Number(level)) ? Number(level) : store.getState().level || 1;
   store.update({ level: state.level });
 
@@ -753,6 +761,7 @@ async function runCurrentScene() {
     scriptsByActor: state.scriptsByActor,
     speedScale: SPEED_SCALES[state.speed] || 1.25,
     stepMode: state.speed === "paso",
+    dialogueManifest: state.dialogueManifest,
   });
 }
 

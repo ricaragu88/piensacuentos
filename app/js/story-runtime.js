@@ -22,6 +22,18 @@ export class StoryRuntime {
     this.isPausedForStep = false;
     this._stepQueue = [];
     this._activeStep = null;
+    this.dialogueManifest = null;
+    this.voiceSpeedScale = 1.25;
+  }
+
+  resolveDialogueUrl(actorId, text) {
+    if (!this.dialogueManifest || !text) return null;
+    const clean = String(text).trim();
+    return (
+      this.dialogueManifest.byActorText?.[`${actorId}|${clean}`] ||
+      this.dialogueManifest.byText?.[clean] ||
+      null
+    );
   }
 
   _clearStepWaiters() {
@@ -73,6 +85,7 @@ export class StoryRuntime {
 
   advanceStep() {
     if (!this._activeStep) return;
+    soundEngine.stopCharacterLines();
     const current = this._activeStep;
     this._activeStep = null;
     current.resolve();
@@ -91,7 +104,7 @@ export class StoryRuntime {
     this.activeHighlights.clear();
     this._clearStepWaiters();
     this.onHighlightBlock?.(null, null);
-    soundEngine.stopSpeech();
+    soundEngine.stopAll();
   }
 
   isCancelled(token) {
@@ -142,11 +155,19 @@ export class StoryRuntime {
     }
   }
 
-  async runScene({ initialState, scriptsByActor, speedScale = 1.25, stepMode = false }) {
+  async runScene({
+    initialState,
+    scriptsByActor,
+    speedScale = 1.25,
+    stepMode = false,
+    dialogueManifest = null,
+  }) {
     this.stop();
     const token = ++this.runToken;
     this.running = true;
     this.stepMode = Boolean(stepMode);
+    this.dialogueManifest = dialogueManifest || null;
+    this.voiceSpeedScale = this.stepMode ? 1.0 : speedScale;
     this.state = structuredClone(initialState);
     this.receivers.clear();
     this.onStageUpdate?.(this.state);
@@ -293,16 +314,31 @@ export class StoryRuntime {
             soundEngine.playEffect("Boing gelatina");
           }
           emit();
+          const lineText = block.text || "";
+          const lineUrl = this.resolveDialogueUrl(actorId, lineText);
+          const voice = soundEngine.playCharacterLine(lineUrl, {
+            text: lineText,
+            actorId,
+            speedScale: this.voiceSpeedScale,
+          });
           const waitMs = Math.max(900, Number(block.seconds ?? 2) * 1000 * speedScale);
-          await this.pauseOrSleep(
-            waitMs,
-            {
-              actorId,
-              label: block.type === "think" ? "piensa" : "dice",
-              text: block.text || "",
-            },
-            token
-          );
+          if (this.stepMode) {
+            await this.waitForNextStep(
+              {
+                actorId,
+                label: block.type === "think" ? "piensa" : "dice",
+                text: lineText,
+              },
+              token
+            );
+            voice.stop();
+          } else {
+            const voiceCap = Math.max(waitMs + 2800, 6000);
+            await Promise.all([
+              this.sleep(waitMs, token),
+              Promise.race([voice.done, this.sleep(voiceCap, token)]),
+            ]);
+          }
           if (!this.isCancelled(token)) {
             ch.bubble = null;
             emit();
@@ -513,38 +549,49 @@ export class StoryRuntime {
         emit();
         await this.pauseOrSleep(420 * speedScale, step(`${action} (${p.piscina}/3)`), token);
         break;
-      case "construir casa de gelatina":
+      case "construir casa de gelatina": {
+        const msg = "¡Boing, boing! ¡Mi casa rebota!";
         p.casaGelatina = true;
         p.locuraUsada = "gelatina";
         soundEngine.playEffect("Boing gelatina");
-        if (ch) ch.bubble = { text: "¡Boing, boing! ¡Mi casa rebota!", mode: "say" };
+        if (ch) ch.bubble = { text: msg, mode: "say" };
         emit();
-        await this.pauseOrSleep(700 * speedScale, step(action), token);
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1200 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
         if (ch && !this.isCancelled(token)) {
           ch.bubble = null;
           emit();
         }
         break;
-      case "poner pizzas en tejado":
+      }
+      case "poner pizzas en tejado": {
+        const msg = "¡Mmm... tejado con queso!";
         p.tejadoPizzas = true;
         p.locuraUsada = "pizzas";
         soundEngine.playEffect("Boing gelatina");
-        if (ch) ch.bubble = { text: "¡Mmm... tejado con queso!", mode: "say" };
+        if (ch) ch.bubble = { text: msg, mode: "say" };
         emit();
-        await this.pauseOrSleep(650 * speedScale, step(action), token);
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1200 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
         if (ch && !this.isCancelled(token)) {
           ch.bubble = null;
           emit();
         }
         break;
-      case "hacer voltereta loca":
+      }
+      case "hacer voltereta loca": {
+        const msg = "¡Uy, que veo el bosque al revés!";
         p.locuraUsada = "voltereta";
         soundEngine.playEffect("Mareo");
         if (ch) {
           ch.rotation = 180;
-          ch.bubble = { text: "¡Uy, que veo el bosque al revés!", mode: "say" };
+          ch.bubble = { text: msg, mode: "say" };
           emit();
-          await this.pauseOrSleep(650 * speedScale, step(action), token);
+          const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+          await this.pauseOrSleep(1300 * speedScale, step(action), token);
+          if (this.stepMode) v.stop();
           if (!this.isCancelled(token)) {
             ch.rotation = 0;
             ch.bubble = null;
@@ -552,51 +599,64 @@ export class StoryRuntime {
           }
         }
         break;
-      case "bailar música disco":
+      }
+      case "bailar música disco": {
+        const msg = "¡Fiesta disco en el bosque!";
         p.musica = true;
         p.locuraUsada = "disco";
         soundEngine.playEffect("Música disco");
         if (ch) {
           ch.costume = "fiesta";
-          ch.bubble = { text: "¡Fiesta disco en el bosque!", mode: "say" };
+          ch.bubble = { text: msg, mode: "say" };
           emit();
-          await this.pauseOrSleep(750 * speedScale, step(action), token);
+          const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+          await this.pauseOrSleep(1300 * speedScale, step(action), token);
+          if (this.stepMode) v.stop();
           if (!this.isCancelled(token)) {
             ch.bubble = null;
             emit();
           }
         }
         break;
-      case "cantar ópera":
+      }
+      case "cantar ópera": {
+        const msg = "¡Laaaaa-laaaa-laaaa!";
         p.opera = true;
         p.locuraUsada = "opera";
         soundEngine.playEffect("Ópera");
         if (ch) {
           ch.costume = "alegre";
-          ch.bubble = { text: "¡Laaaaa-laaaa-laaaa!", mode: "say" };
+          ch.bubble = { text: msg, mode: "say" };
           emit();
-          await this.pauseOrSleep(750 * speedScale, step(action), token);
+          const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+          await this.pauseOrSleep(1300 * speedScale, step(action), token);
+          if (this.stepMode) v.stop();
           if (!this.isCancelled(token)) {
             ch.bubble = null;
             emit();
           }
         }
         break;
-      case "servir sopa de calcetines":
+      }
+      case "servir sopa de calcetines": {
+        const msg = "¡¿Sopa de calcetines?! ¡Qué risa!";
         p.sopaCalcetines = true;
         p.locuraUsada = "sopa";
         soundEngine.playEffect("Boing gelatina");
         if (this.state.characters?.lupo) {
           this.state.characters.lupo.costume = "asustado";
-          this.state.characters.lupo.bubble = { text: "¡¿Sopa de calcetines?! ¡Qué risa!", mode: "say" };
+          this.state.characters.lupo.bubble = { text: msg, mode: "say" };
         }
         emit();
-        await this.pauseOrSleep(800 * speedScale, step(action), token);
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl("lupo", msg), { text: msg, actorId: "lupo", speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1400 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
         if (this.state.characters?.lupo && !this.isCancelled(token)) {
           this.state.characters.lupo.bubble = null;
           emit();
         }
         break;
+      }
       case "pintar casa de lunares":
         p.casaLupo = { ...(p.casaLupo || {}), estructura: true, lunares: true };
         p.locuraUsada = "lunares";
@@ -604,18 +664,22 @@ export class StoryRuntime {
         emit();
         await this.pauseOrSleep(550 * speedScale, step(action), token);
         break;
-      case "llenar piscina de gelatina":
+      case "llenar piscina de gelatina": {
+        const msg = "¡Boing! ¡A rebotar en la gelatina!";
         p.piscinaGelatina = true;
         p.locuraUsada = "piscina-gelatina";
         soundEngine.playEffect("Boing gelatina");
-        if (ch) ch.bubble = { text: "¡Boing! ¡A rebotar en la gelatina!", mode: "say" };
+        if (ch) ch.bubble = { text: msg, mode: "say" };
         emit();
-        await this.pauseOrSleep(700 * speedScale, step(action), token);
+        const v = soundEngine.playCharacterLine(this.resolveDialogueUrl(actorId, msg), { text: msg, actorId, speedScale: this.voiceSpeedScale });
+        await this.pauseOrSleep(1300 * speedScale, step(action), token);
+        if (this.stepMode) v.stop();
         if (ch && !this.isCancelled(token)) {
           ch.bubble = null;
           emit();
         }
         break;
+      }
       default:
         break;
     }

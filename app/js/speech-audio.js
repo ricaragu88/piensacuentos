@@ -29,6 +29,9 @@ class SoundAndSpeechEngine {
     this.enabled = true;
     this.audioCtx = null;
     this.currentAudio = null;
+    this._speaking = false;
+    this._speakToken = 0;
+    this.activeLineAudios = new Set();
     this.voices = [];
     this.onSpeechStatus = null;
     this.onSoundCaption = null;
@@ -61,14 +64,29 @@ class SoundAndSpeechEngine {
   }
 
   isSpeaking() {
-    if (this.currentAudio && !this.currentAudio.paused) return true;
+    if (this._speaking) return true;
+    if (this.currentAudio && !this.currentAudio.paused && !this.currentAudio.ended) return true;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       return Boolean(window.speechSynthesis.speaking);
     }
     return false;
   }
 
+  stopCharacterLines() {
+    for (const audio of this.activeLineAudios) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {
+        // Ignorar
+      }
+    }
+    this.activeLineAudios.clear();
+  }
+
   stopSpeech() {
+    this._speakToken++;
+    this._speaking = false;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
         window.speechSynthesis.cancel();
@@ -77,8 +95,12 @@ class SoundAndSpeechEngine {
       }
     }
     if (this.currentAudio) {
-      this.currentAudio.pause();
-      this.currentAudio.currentTime = 0;
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.currentTime = 0;
+      } catch {
+        // Ignorar
+      }
       this.currentAudio = null;
     }
     if (this.onSpeechStatus) this.onSpeechStatus(false);
@@ -86,10 +108,11 @@ class SoundAndSpeechEngine {
 
   stopAll() {
     this.stopSpeech();
+    this.stopCharacterLines();
   }
 
   pickSpanishVoice() {
-    if (!("speechSynthesis" in window)) return null;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
     const list = window.speechSynthesis.getVoices() || this.voices;
     if (!list.length) return null;
     const esES = list.find((v) => /^es[-_]ES/i.test(v.lang));
@@ -105,25 +128,42 @@ class SoundAndSpeechEngine {
   async speak(text, { audioUrl = null, rate = 0.94, pitch = 1.05 } = {}) {
     if (!this.enabled) return { ok: true, mode: "muted" };
     this.stopSpeech();
+    this.stopCharacterLines();
+    const token = ++this._speakToken;
+    this._speaking = true;
+    if (this.onSpeechStatus) this.onSpeechStatus(true);
 
     if (audioUrl) {
       try {
         const audio = new Audio(audioUrl);
         this.currentAudio = audio;
-        if (this.onSpeechStatus) this.onSpeechStatus(true);
+        const finishAudio = () => {
+          if (this.currentAudio === audio) this.currentAudio = null;
+          if (token === this._speakToken) {
+            this._speaking = false;
+            if (this.onSpeechStatus) this.onSpeechStatus(false);
+          }
+        };
+        audio.addEventListener("ended", finishAudio, { once: true });
+        audio.addEventListener("error", finishAudio, { once: true });
         await audio.play();
-        audio.addEventListener("ended", () => {
-          this.currentAudio = null;
-          if (this.onSpeechStatus) this.onSpeechStatus(false);
-        });
+        if (token !== this._speakToken) {
+          audio.pause();
+          return { ok: true, mode: "stopped" };
+        }
         return { ok: true, mode: "file" };
       } catch {
         this.currentAudio = null;
+        if (token !== this._speakToken) return { ok: true, mode: "stopped" };
         // Cae suavemente a la voz del navegador
       }
     }
 
-    if (!("speechSynthesis" in window)) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      if (token === this._speakToken) {
+        this._speaking = false;
+        if (this.onSpeechStatus) this.onSpeechStatus(false);
+      }
       return {
         ok: false,
         reason:
@@ -142,14 +182,23 @@ class SoundAndSpeechEngine {
         utter.pitch = pitch;
 
         utter.onstart = () => {
-          if (this.onSpeechStatus) this.onSpeechStatus(true);
+          if (token === this._speakToken) {
+            this._speaking = true;
+            if (this.onSpeechStatus) this.onSpeechStatus(true);
+          }
         };
         utter.onend = () => {
-          if (this.onSpeechStatus) this.onSpeechStatus(false);
+          if (token === this._speakToken) {
+            this._speaking = false;
+            if (this.onSpeechStatus) this.onSpeechStatus(false);
+          }
           resolve({ ok: true, mode: "speech" });
         };
         utter.onerror = () => {
-          if (this.onSpeechStatus) this.onSpeechStatus(false);
+          if (token === this._speakToken) {
+            this._speaking = false;
+            if (this.onSpeechStatus) this.onSpeechStatus(false);
+          }
           resolve({
             ok: false,
             reason:
@@ -158,13 +207,103 @@ class SoundAndSpeechEngine {
         };
         window.speechSynthesis.speak(utter);
       } catch {
-        if (this.onSpeechStatus) this.onSpeechStatus(false);
+        if (token === this._speakToken) {
+          this._speaking = false;
+          if (this.onSpeechStatus) this.onSpeechStatus(false);
+        }
         resolve({
           ok: false,
           reason: "No se pudo iniciar la lectura en voz alta en este navegador.",
         });
       }
     });
+  }
+
+  /**
+   * Reproduce la voz de un personaje (Leo, Sam, Nía o Lupo) cuando habla o piensa
+   * durante la animación. Usa el MP3 neuronal de Azure AI Speech si existe en el manifiesto,
+   * o cae a la voz del navegador para frases inventadas por el alumno en Nivel 2/3.
+   */
+  playCharacterLine(audioUrl, { text = "", actorId = "leo", speedScale = 1.25 } = {}) {
+    if (!this.enabled || typeof window === "undefined") {
+      return { done: Promise.resolve(), stop: () => {} };
+    }
+
+    // Ritmo suave acorde a la velocidad elegida (Despacio / Normal / Rápido)
+    const playbackRate = speedScale >= 1.7 ? 0.88 : speedScale <= 0.75 ? 1.15 : 1.0;
+
+    if (audioUrl) {
+      const audio = new Audio(audioUrl);
+      audio.playbackRate = playbackRate;
+      this.activeLineAudios.add(audio);
+
+      let settled = false;
+      let finishFn = () => {};
+      const cleanup = () => {
+        if (settled) return;
+        settled = true;
+        this.activeLineAudios.delete(audio);
+        finishFn();
+      };
+
+      const done = new Promise((resolve) => {
+        finishFn = resolve;
+        audio.addEventListener("ended", cleanup, { once: true });
+        audio.addEventListener("error", cleanup, { once: true });
+        audio.play().catch(cleanup);
+      });
+
+      const stop = () => {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch {
+          // Ignorar
+        }
+        cleanup();
+      };
+
+      return { done, stop };
+    }
+
+    // Respaldo con voz del navegador cuando el niño inventa su propia frase
+    if (text && "speechSynthesis" in window) {
+      const pitchByActor = { lupo: 0.76, sam: 1.0, leo: 1.12, nia: 1.24 };
+      let settled = false;
+      const done = new Promise((resolve) => {
+        try {
+          const clean = String(text).replace(/[🎨🔨🌱🏁]/g, "").trim();
+          const utter = new SpeechSynthesisUtterance(clean);
+          const voice = this.pickSpanishVoice();
+          if (voice) utter.voice = voice;
+          utter.lang = voice?.lang || "es-ES";
+          utter.rate = playbackRate;
+          utter.pitch = pitchByActor[actorId] ?? 1.05;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          utter.onend = finish;
+          utter.onerror = finish;
+          window.speechSynthesis.speak(utter);
+        } catch {
+          resolve();
+        }
+      });
+      return {
+        done,
+        stop: () => {
+          try {
+            window.speechSynthesis.cancel();
+          } catch {
+            // Ignorar
+          }
+        },
+      };
+    }
+
+    return { done: Promise.resolve(), stop: () => {} };
   }
 
   /**
