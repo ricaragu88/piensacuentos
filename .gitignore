@@ -1,0 +1,16 @@
+# Entorno y secretos (nunca versionar)
+.env
+.env.*
+!.env.example
+.venv/
+
+# Borrador PDF pesado original (se conserva en local, no se publica en el repo)
+Piensacuento computacional - Los 3 cerditos.pdf
+
+# Archivos temporales y del sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+__pycache__/
+*.pyc
+*.log

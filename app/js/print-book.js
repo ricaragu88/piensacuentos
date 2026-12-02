@@ -1,0 +1,222 @@
+/**
+ * Modo "Libro en papel y códigos QR" de Piensacuentos.
+ * Genera la edición imprimible (PDF vía @media print) con ilustraciones vectoriales
+ * y códigos QR sincronizados por escena, más descarga individual en PNG o SVG.
+ */
+
+import { qrToSvgString, qrToPngDataUrl } from "./qr.js";
+import { renderStageSvg } from "./stage-svg.js";
+import { describeBlockShort } from "./block-engine.js";
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function normalizeBaseUrl(raw) {
+  const cleaned = String(raw || "").trim();
+  if (!cleaned) return `${window.location.origin}${window.location.pathname}`;
+  try {
+    const u = new URL(cleaned);
+    if (u.protocol !== "http:" && u.protocol !== "https:") {
+      return `${window.location.origin}${window.location.pathname}`;
+    }
+    return u.href;
+  } catch {
+    return `${window.location.origin}${window.location.pathname}`;
+  }
+}
+
+export function buildSceneUrl(baseUrl, storyId, sceneId, level = 1) {
+  const base = normalizeBaseUrl(baseUrl);
+  const url = new URL(base);
+  url.searchParams.set("cuento", storyId);
+  url.searchParams.set("escena", sceneId);
+  if (level && level !== 1) url.searchParams.set("nivel", String(level));
+  return url.toString();
+}
+
+function downloadBlob(url, filename) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+function summarizeSceneBlocks(scene) {
+  const scripts = scene.levels?.[1]?.scripts || {};
+  const lines = [];
+  for (const [actorId, blocks] of Object.entries(scripts)) {
+    const actorName = scene.actoresMeta?.[actorId]?.nombre || actorId;
+    const summary = blocks
+      .slice(0, 5)
+      .map((b) => (b.type === "slot" ? "[🧩 reto para completar]" : describeBlockShort(b)))
+      .join(" → ");
+    lines.push({ actor: actorName, summary });
+  }
+  return lines;
+}
+
+export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene }) {
+  const urlInput = dialogEl.querySelector("#qr-base-url");
+  const btnUseMagic = dialogEl.querySelector("#qr-use-magicsteam");
+  const btnUseLocal = dialogEl.querySelector("#qr-use-local");
+  const btnPrint = dialogEl.querySelector("#print-book-now");
+  const cardsContainer = dialogEl.querySelector("#print-qr-grid");
+  const hintBox = dialogEl.querySelector("#qr-url-hint");
+
+  let activeStory = null;
+
+  function renderAll() {
+    if (!activeStory) return;
+    const baseUrl = normalizeBaseUrl(urlInput.value);
+    const isLocal = /127\.0\.0\.1|localhost/i.test(baseUrl);
+    hintBox.textContent = isLocal
+      ? "Modo pruebas locales: los enlaces funcionarán en este ordenador. Antes de imprimir el libro definitivo para familias, pulsa «Usar magicsteam.org»."
+      : `Listo para imprenta y aula: cada QR abrirá directamente su escena en ${baseUrl}`;
+
+    cardsContainer.innerHTML = "";
+    printRootEl.innerHTML = "";
+
+    // Portada del libro imprimible
+    const isEasyRead = Boolean(store.getState().easyRead);
+    const coverPage = document.createElement("section");
+    coverPage.className = "print-page print-cover";
+    const coverUrl = buildSceneUrl(baseUrl, activeStory.id, activeStory.escenas[0].id);
+    const safeCoverUrl = escapeHtml(coverUrl);
+    coverPage.innerHTML = `
+      <div class="print-cover-badge">MagicSTEAM · Piensacuentos${isEasyRead ? " · Lectura fácil" : ""}</div>
+      <h1 class="print-cover-title">${escapeHtml(activeStory.titulo)}</h1>
+      <p class="print-cover-sub">Lee el cuento, escanea el código QR de cada página y programa la historia por bloques.</p>
+      <div class="print-cover-art">${renderStageSvg(activeStory.escenas[0].printState || activeStory.escenas[0].initialState, { title: activeStory.titulo })}</div>
+      <div class="print-cover-qr">
+        <div class="print-qr-box">${qrToSvgString(coverUrl, { title: "QR Portada" })}</div>
+        <div>
+          <strong>Empieza el cuento interactivo</strong>
+          <div class="print-url-small">${safeCoverUrl}</div>
+        </div>
+      </div>
+      <footer class="print-footer">${escapeHtml(activeStory.autores)} · Edición en papel sincronizada con QR</footer>
+    `;
+    printRootEl.append(coverPage);
+
+    for (const scene of activeStory.escenas) {
+      const sceneUrl = buildSceneUrl(baseUrl, activeStory.id, scene.id);
+      const safeSceneUrl = escapeHtml(sceneUrl);
+      const qrSvg = qrToSvgString(sceneUrl, { title: `QR Escena ${scene.numero}: ${scene.titulo}` });
+
+      // Tarjeta interactiva dentro del modal
+      const card = document.createElement("article");
+      card.className = "qr-scene-card";
+      card.innerHTML = `
+        <div class="qr-card-code">${qrSvg}</div>
+        <div class="qr-card-info">
+          <div class="qr-card-num">Escena ${scene.numero} · ${escapeHtml(scene.concepto)}</div>
+          <h2>${escapeHtml(scene.titulo)}</h2>
+          <p class="qr-card-url" title="${safeSceneUrl}">${safeSceneUrl}</p>
+          <div class="qr-card-actions">
+            <button type="button" class="btn-soft btn-xs" data-act="png">Descargar PNG</button>
+            <button type="button" class="btn-soft btn-xs" data-act="svg">Descargar SVG</button>
+            <button type="button" class="btn-primary-soft btn-xs" data-act="open">Probar enlace</button>
+          </div>
+        </div>
+      `;
+
+      card.querySelector('[data-act="png"]').addEventListener("click", () => {
+        const pngUrl = qrToPngDataUrl(sceneUrl, 600);
+        downloadBlob(pngUrl, `qr-${activeStory.id}-escena-${String(scene.numero).padStart(2, "0")}.png`);
+      });
+
+      card.querySelector('[data-act="svg"]').addEventListener("click", () => {
+        const blob = new Blob([qrSvg], { type: "image/svg+xml;charset=utf-8" });
+        const blobUrl = URL.createObjectURL(blob);
+        downloadBlob(blobUrl, `qr-${activeStory.id}-escena-${String(scene.numero).padStart(2, "0")}.svg`);
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      });
+
+      card.querySelector('[data-act="open"]').addEventListener("click", () => {
+        dialogEl.close("jump");
+        onOpenScene?.(activeStory.id, scene.id);
+      });
+
+      cardsContainer.append(card);
+
+      // Página del libro para impresión (@media print)
+      const printPage = document.createElement("section");
+      printPage.className = "print-page";
+      const codeLines = summarizeSceneBlocks({ ...scene, actoresMeta: activeStory.actoresMeta });
+      const storyTextHtml =
+        isEasyRead && Array.isArray(scene.textoFacil) && scene.textoFacil.length
+          ? `<div class="print-scene-text">${scene.textoFacil.map((ln) => `<p>${escapeHtml(ln)}</p>`).join("")}</div>`
+          : `<p class="print-scene-text">${escapeHtml(scene.texto)}</p>`;
+      printPage.innerHTML = `
+        <header class="print-page-header">
+          <span>${escapeHtml(activeStory.titulo)}</span>
+          <span>Escena ${scene.numero} de ${activeStory.escenas.length}</span>
+        </header>
+        <h2 class="print-scene-title">${scene.numero}. ${escapeHtml(scene.titulo)}</h2>
+        <div class="print-scene-art">${renderStageSvg(scene.printState || scene.initialState, { title: scene.titulo })}</div>
+        ${storyTextHtml}
+        <div class="print-bottom-row">
+          <div class="print-challenge-box">
+            <div class="print-concept-tag">Pensamiento computacional: ${scene.concepto}</div>
+            <p class="print-reto"><strong>Reto en pantalla:</strong> ${scene.levels[1].reto}</p>
+            <ul class="print-code-hints">
+              ${codeLines
+                .slice(0, 3)
+                .map((l) => `<li><strong>${l.actor}:</strong> ${l.summary}</li>`)
+                .join("")}
+            </ul>
+          </div>
+          <div class="print-qr-column">
+            <div class="print-qr-box">${qrSvg}</div>
+            <span class="print-qr-caption">Escanea para programar la escena ${scene.numero}</span>
+          </div>
+        </div>
+      `;
+      printRootEl.append(printPage);
+    }
+  }
+
+  urlInput.addEventListener("input", () => {
+    store.update({ qrBaseUrl: urlInput.value.trim() });
+    renderAll();
+  });
+
+  btnUseMagic.addEventListener("click", () => {
+    urlInput.value = "https://piensacuentos.magicsteam.org/";
+    store.update({ qrBaseUrl: urlInput.value });
+    renderAll();
+  });
+
+  btnUseLocal.addEventListener("click", () => {
+    urlInput.value = `${window.location.origin}${window.location.pathname}`;
+    store.update({ qrBaseUrl: urlInput.value });
+    renderAll();
+  });
+
+  btnPrint.addEventListener("click", () => {
+    renderAll();
+    dialogEl.close("print");
+    window.setTimeout(() => window.print(), 120);
+  });
+
+  return {
+    open(story) {
+      activeStory = story;
+      const saved = store.getState().qrBaseUrl;
+      urlInput.value =
+        saved && saved !== "https://magicsteam.org/piensacuentos/"
+          ? saved
+          : "https://piensacuentos.magicsteam.org/";
+      renderAll();
+      dialogEl.showModal();
+    },
+  };
+}

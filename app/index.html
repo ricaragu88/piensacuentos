@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es" data-font-mode="imprenta">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Piensacuentos · MagicSTEAM — Lectura y Pensamiento Computacional</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/blocks.css">
+  <link rel="stylesheet" href="./css/print.css" media="print">
+</head>
+<body>
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Barra superior principal -->
+  <header class="topbar no-print">
+    <div class="topbar-brand">
+      <button type="button" id="btn-home" class="btn-icon-pill" hidden aria-label="Volver a la portada">← Portada</button>
+      <div class="brand-mark">
+        <span class="brand-logo" aria-hidden="true">📖</span>
+        <div>
+          <span class="brand-name">Piensacuentos</span>
+          <span class="brand-sub">MagicSTEAM · Desde 1.º de Primaria</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-tools">
+      <div class="font-switcher" role="group" aria-label="Tipo de letra de lectura">
+        <button type="button" class="seg-btn is-active" data-font-btn="imprenta" aria-pressed="true" title="Letra clara de imprenta">Aa</button>
+        <button type="button" class="seg-btn" data-font-btn="mayusculas" aria-pressed="false" title="Todo en mayúsculas (1.º Primaria inicial)">AA</button>
+        <button type="button" class="seg-btn seg-btn-cursive" data-font-btn="escolar" aria-pressed="false" title="Letra escolar ligada">Aa</button>
+      </div>
+
+      <button type="button" id="btn-easy-read" class="btn-easy-toggle" aria-pressed="false" title="Frases cortas, menos distracciones y botones más grandes">🌿 Lectura fácil</button>
+      <button type="button" id="btn-sound-captions" class="btn-captions-toggle" aria-pressed="false" title="Muestra subtítulos visuales de cada sonido y música del cuento">💬 Subtítulos</button>
+      <button type="button" id="btn-sound-toggle" class="btn-soft" aria-pressed="true">🔊 Sonido: Sí</button>
+      <button type="button" id="btn-tutorial" class="btn-soft">🎓 Tutorial</button>
+      <button type="button" id="btn-glossary" class="btn-soft">🎨 Bloques</button>
+      <button type="button" id="btn-print-book" class="btn-amber">🖨️ Libro y QR</button>
+    </div>
+  </header>
+
+  <!-- Aviso amable en español (errores controlados y ayudas) -->
+  <div id="notice-banner" class="notice-banner no-print" hidden role="status">
+    <span id="notice-text"></span>
+    <button type="button" id="notice-close" class="notice-close" aria-label="Cerrar aviso">✕</button>
+  </div>
+
+  <!-- =====================================================================
+       VISTA 1 · PORTADA / BIBLIOTECA DE PIENSACUENTOS
+       ===================================================================== -->
+  <main id="home-view" class="home-view no-print">
+    <section class="hero-card">
+      <div class="hero-copy">
+        <span class="hero-kicker">Ecosistema MagicSTEAM · Lectura + Código</span>
+        <h1>Lee el cuento, programa la historia y dale vida</h1>
+        <p>
+          Una aventura interactiva pensada desde <strong>1.º de Primaria</strong> hasta cursos superiores:
+          descubre cómo funcionan los eventos, bucles, emociones y decisiones dentro de los cuentos clásicos,
+          tanto en pantalla como en su <strong>edición en papel con códigos QR</strong>.
+        </p>
+        <div class="hero-cta-row">
+          <button type="button" id="btn-hero-start" class="btn-primary">
+            🚀 Abrir «Los 3 cerditos»
+          </button>
+          <button type="button" id="btn-hero-tutorial" class="btn-soft">
+            🎓 Aprender a usar bloques (1 min)
+          </button>
+        </div>
+      </div>
+      <div class="hero-steps" aria-label="Cómo funciona">
+        <div class="mini-step"><span>1</span><strong>Lee o escucha</strong> la página del cuento en el tipo de letra que prefieras.</div>
+        <div class="mini-step"><span>2</span><strong>Completa o corrige</strong> los bloques de color de los personajes.</div>
+        <div class="mini-step"><span>3</span><strong>Pulsa ⚑ Play</strong> y mira cómo cobran vida en el escenario.</div>
+      </div>
+    </section>
+
+    <section class="catalog-section">
+      <div class="section-head">
+        <h2>Colección de Piensacuentos</h2>
+        <span class="muted-note">Sin cuentas ni registro · Progreso guardado solo en este dispositivo</span>
+      </div>
+      <div id="catalog-grid" class="catalog-grid"></div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       VISTA 2 · LIBRO INTERACTIVO (CUENTO + BLOQUES)
+       ===================================================================== -->
+  <main id="reader-view" class="reader-view no-print" hidden>
+    <!-- Barra de escena y dificultad progresiva -->
+    <section class="scene-toolbar" aria-label="Controles del cuento y dificultad">
+      <div class="scene-meta-left">
+        <span id="story-title-label" class="story-crumb"></span>
+        <div class="scene-pills">
+          <span id="scene-counter" class="chip chip-green"></span>
+          <span id="scene-concept" class="chip chip-blue"></span>
+          <span id="scene-done-badge" class="chip chip-gold" hidden>⭐ Completada</span>
+        </div>
+      </div>
+
+      <div class="level-switcher" role="group" aria-label="Nivel de dificultad">
+        <button type="button" class="level-btn is-active" data-level="1" aria-pressed="true">
+          <strong>1 · Explorador</strong><span>1.º–2.º</span>
+        </button>
+        <button type="button" class="level-btn" data-level="2" aria-pressed="false">
+          <strong>2 · Detective</strong><span>3.º–4.º</span>
+        </button>
+        <button type="button" class="level-btn" data-level="3" aria-pressed="false">
+          <strong>3 · Creador</strong><span>5.º–6.º</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Navegación rápida de escenas -->
+    <nav class="scene-nav-bar" aria-label="Páginas del cuento">
+      <button type="button" id="btn-prev-scene" class="btn-soft">← Anterior</button>
+      <div id="scene-dots" class="scene-dots"></div>
+      <button type="button" id="btn-next-scene" class="btn-soft">Siguiente →</button>
+    </nav>
+
+    <!-- Libro abierto: Izquierda (Cuento y escenario) · Derecha (Código por bloques) -->
+    <div class="book-spread">
+      <!-- Página izquierda: Historia y Escenario vivo -->
+      <section class="book-page page-story" aria-labelledby="scene-title">
+        <div class="story-header-row">
+          <h1 id="scene-title" class="scene-heading"></h1>
+          <button type="button" id="btn-speak" class="btn-speak">🔊 Escuchar escena</button>
+        </div>
+
+        <div class="stage-wrap">
+          <div id="stage-container" class="stage-frame"></div>
+          <div id="stage-sound-caption" class="stage-sound-caption" hidden role="status"></div>
+        </div>
+
+        <!-- Barra de control del modo Paso a paso (espera a que el alumno pulse Siguiente) -->
+        <div id="step-control-bar" class="step-control-bar" hidden role="status" aria-live="polite">
+          <div class="step-control-copy">
+            <span class="step-badge">👣 Paso a paso</span>
+            <span id="step-status-text"></span>
+          </div>
+          <div class="step-control-actions">
+            <button type="button" id="btn-next-step" class="btn-step-next">▶ Siguiente paso</button>
+            <button type="button" id="btn-step-auto" class="btn-soft btn-xs">⏩ Seguir solo</button>
+          </div>
+        </div>
+
+        <!-- Interruptor opcional de bifurcación "¿Y si...?" (Nivel 3) -->
+        <div id="conditional-box" class="conditional-box" hidden>
+          <label class="switch-row">
+            <input type="checkbox" id="conditional-toggle">
+            <span class="switch-slider" aria-hidden="true"></span>
+            <span>
+              <strong id="conditional-label"></strong>
+              <small id="conditional-state-text"></small>
+            </span>
+          </label>
+        </div>
+
+        <article class="story-text-card">
+          <div id="easy-read-tag" class="easy-read-tag" hidden>🌿 Modo Lectura fácil</div>
+          <div id="scene-text" class="story-prose"></div>
+        </article>
+      </section>
+
+      <!-- Página derecha: Reto, personajes y bloques Scratch -->
+      <section class="book-page page-code" aria-label="Zona de programación por bloques">
+        <div class="challenge-card">
+          <div class="challenge-row">
+            <span class="challenge-badge">🎯 Reto de esta escena</span>
+            <details id="hint-details" class="hint-details">
+              <summary>💡 Ver pista</summary>
+              <p id="hint-text"></p>
+            </details>
+          </div>
+          <p id="challenge-text" class="challenge-prose"></p>
+        </div>
+
+        <!-- Botones principales de ejecución y velocidad de lectura -->
+        <div class="run-bar">
+          <button type="button" id="btn-play" class="btn-flag">⚑ Ejecutar cuento</button>
+          <button type="button" id="btn-stop" class="btn-stop" disabled>⏹ Detener</button>
+          <button type="button" id="btn-reset" class="btn-soft">↺ Reiniciar</button>
+          <div class="speed-switcher" role="group" aria-label="Velocidad de animación y lectura">
+            <button type="button" class="speed-btn" data-speed="paso" aria-pressed="false" title="Se para en cada bocadillo hasta que pulses Siguiente paso">👣 Paso a paso</button>
+            <button type="button" class="speed-btn" data-speed="lento" aria-pressed="false" title="Más tiempo para leer cada bocadillo">🐢 Despacio</button>
+            <button type="button" class="speed-btn is-active" data-speed="normal" aria-pressed="true" title="Velocidad cómoda">🦊 Normal</button>
+            <button type="button" class="speed-btn" data-speed="rapido" aria-pressed="false" title="Más rápido para probar cambios">🐇 Rápido</button>
+          </div>
+        </div>
+
+        <div id="feedback-box" class="feedback-box" hidden role="status"></div>
+
+        <!-- Pestañas por personaje -->
+        <div id="actor-tabs" class="actor-tabs" role="tablist" aria-label="Personajes de la escena"></div>
+
+        <!-- Pila de bloques -->
+        <div class="workspace-box">
+          <div id="block-workspace" class="block-workspace"></div>
+        </div>
+
+        <!-- Paleta de bloques para tocar/encajar -->
+        <div class="palette-box">
+          <p id="palette-title" class="palette-title"></p>
+          <div id="block-palette" class="block-palette"></div>
+        </div>
+
+        <!-- Herramientas extra de Nivel 3 Creador -->
+        <div id="creator-tools" class="creator-tools" hidden>
+          <button type="button" id="btn-export-json" class="btn-soft btn-xs">💾 Guardar creación (.json)</button>
+          <button type="button" id="btn-import-json" class="btn-soft btn-xs">📂 Cargar creación</button>
+          <input type="file" id="import-file-input" accept=".json,application/json" hidden>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       MODAL 1 · ESCUELA DE BLOQUES (TUTORIAL INTERACTIVO + GLOSARIO)
+       ===================================================================== -->
+  <dialog id="tutorial-dialog" class="app-dialog" closedby="any" aria-labelledby="tutorial-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="tutorial-title">Escuela de Bloques</h1>
+        <p class="dialog-sub">Aprende en menos de 1 minuto cómo dar vida a los personajes.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn-close-dialog" autofocus aria-label="Cerrar ventana">✕</button>
+      </form>
+    </div>
+
+    <div class="dialog-tabs" role="tablist">
+      <button type="button" id="tut-tab-practice" class="dialog-tab is-active" role="tab" aria-selected="true">
+        🚀 Práctica rápida (3 pasos)
+      </button>
+      <button type="button" id="tut-tab-glossary" class="dialog-tab" role="tab" aria-selected="false">
+        🎨 Colores de los bloques
+      </button>
+    </div>
+
+    <div id="tut-panel-practice" class="tut-practice">
+      <div class="tut-banner">
+        <span id="tut-step-badge" class="chip chip-amber">Paso 1 de 3</span>
+        <p id="tut-instruction"></p>
+      </div>
+      <div class="tut-grid">
+        <div id="tut-stage" class="stage-frame"></div>
+        <div class="tut-code-col">
+          <div id="tut-stack" class="tut-stack"></div>
+          <p class="palette-title">Toca un bloque para probar:</p>
+          <div id="tut-choices" class="block-palette"></div>
+          <div class="tut-actions">
+            <button type="button" id="tut-run-btn" class="btn-flag" disabled>⚑ Probar bandera</button>
+            <button type="button" id="tut-finish-btn" class="btn-primary" hidden>¡Listo para el cuento!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tut-panel-glossary" class="tut-glossary" hidden>
+      <div id="tut-glossary-list" class="glossary-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- =====================================================================
+       MODAL 2 · LIBRO EN PAPEL Y CÓDIGOS QR SINCRONIZADOS
+       ===================================================================== -->
+  <dialog id="print-dialog" class="app-dialog app-dialog-wide" closedby="any" aria-labelledby="print-dialog-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="print-dialog-title">Edición en papel y códigos QR</h1>
+        <p class="dialog-sub">Imprime el cuento en PDF con un QR único en cada escena o descarga cada QR suelto para Canva/Word.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn-close-dialog" autofocus aria-label="Cerrar ventana">✕</button>
+      </form>
+    </div>
+
+    <div class="qr-config-bar">
+      <label for="qr-base-url" class="qr-label">Dirección web a la que apuntan los QR:</label>
+      <div class="qr-url-row">
+        <input type="url" id="qr-base-url" class="qr-url-input" placeholder="https://piensacuentos.magicsteam.org/">
+        <button type="button" id="qr-use-magicsteam" class="btn-soft">Usar piensacuentos.magicsteam.org</button>
+        <button type="button" id="qr-use-local" class="btn-soft">Usar dirección local</button>
+        <button type="button" id="print-book-now" class="btn-primary">🖨️ Imprimir / Guardar en PDF</button>
+      </div>
+      <p id="qr-url-hint" class="qr-hint"></p>
+    </div>
+
+    <div id="print-qr-grid" class="qr-grid"></div>
+  </dialog>
+
+  <!-- Contenedor invisible en pantalla y visible únicamente al imprimir (@media print) -->
+  <div id="print-book-root" class="print-only" aria-hidden="true"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
