@@ -8,11 +8,7 @@
   },
   "routes": [
     {
-      "route": "/*.md",
-      "statusCode": 404
-    },
-    {
-      "route": "/cuentos/*/assets/*.md",
+      "route": "/cuentos/tres-cerditos/assets/README.md",
       "statusCode": 404
     }
   ],
