@@ -25,7 +25,7 @@ Toda la infraestructura en la nube, despliegue automatizado, inteligencia artifi
 | Capa tecnológica | Tecnología utilizada | Proveedor | Función concreta en Piensacuentos | Peso en la plataforma |
 |---|---|---|---|---:|
 | **Alojamiento web, CDN global y HTTPS** | **Microsoft Azure Static Web Apps** (`staticwebapp.config.json`) | **Microsoft** | Sirve la aplicación web, gestiona TLS/HTTPS automático en `piensacuentos.magicsteam.org` y aplica cabeceras de seguridad CSP estrictas. | **25 %** |
-| **IA de Voz neuronal multi-personaje** | **Microsoft Azure AI Speech** (`es-ES` Neural + SSML, región UE `francecentral`) | **Microsoft** | Genera **87 archivos de voz neuronal**: las 22 narraciones completas (estándar + **Lectura fácil**) y **65 diálogos individuales** con voz propia para cada personaje (Narradora, Leo, Sam, Nía y Lupo) sincronizados con los bocadillos. | **25 %** |
+| **IA de Voz neuronal multi-personaje** | **Microsoft Azure AI Speech** (`es-ES` Neural + SSML, región UE `francecentral`) | **Microsoft** | Genera **192 archivos de voz neuronal**: las 44 narraciones completas de los dos cuentos (estándar + **Lectura fácil**) y **148 diálogos individuales** con voz propia para cada personaje (Narradora, Leo, Sam, Nía, Lupo, Caperucita, Mamá, la Abuela y el Lobo) sincronizados con los bocadillos. | **25 %** |
 | **API serverless de impacto anónimo** | **Microsoft Azure Functions** (Node.js 20, integrada en Static Web Apps, ruta `/api/impact`) | **Microsoft** | Recibe eventos educativos agregados y expone métricas públicas de uso sin cookies ni datos personales de menores. | **15 %** |
 | **Persistencia de métricas anónimas** | **Microsoft Azure Table Storage** (REST API `SharedKeyLite`) | **Microsoft** | Almacena de forma persistente los contadores agregados globales de escenas exploradas, retos completados, accesibilidad y libros QR generados. | **10 %** |
 | **Control de versiones y CI/CD** | **GitHub + GitHub Actions** (`Azure/static-web-apps-deploy@v1`) | **Microsoft** | Aloja el código abierto (MIT / CC BY-SA 4.0) para facilitar la replicabilidad y automatiza el despliegue continuo a Azure en cada actualización. | **12 %** |
@@ -43,7 +43,7 @@ Toda la infraestructura en la nube, despliegue automatizado, inteligencia artifi
   - **Modo `🌿 Lectura fácil / Calma`:** adapta las 11 escenas a frases cortas (una idea por línea), reduce estímulos visuales secundarios y amplía bloques y zonas táctiles (≥48 px), listo para alumnado con discapacidad intelectual, dificultades lectoras o TEA.
   - **Modo `👣 Paso a paso`:** congela el reloj interno de los personajes y espera en cada bocadillo a que el lector pulse *Siguiente paso*, eliminando la ansiedad por velocidad de lectura.
   - **Modo `💬 Subtítulos`:** muestra subtítulos visuales de alto contraste de los 18 efectos sonoros y músicas del cuento (funcionando incluso con volumen silenciado), haciendo la experiencia perceptible para alumnado con discapacidad auditiva.
-  - **3 modos tipográficos (`Aa` imprenta clara, `AA` MAYÚSCULAS y `Aa` letra escolar ligada)** + **22 narraciones neuronales de Microsoft Azure AI Speech**.
+  - **3 modos tipográficos (`Aa` imprenta clara, `AA` MAYÚSCULAS y `Aa` letra escolar ligada)** + **44 narraciones neuronales de Microsoft Azure AI Speech** (entre los dos cuentos).
   - **Motricidad accesible:** todos los bloques funcionan con arrastre, con **toque simple** y con **teclado** (`↑`/`↓`).
 - **Educación en valores y representación visible:** el relato revisa el clásico de *Los 3 cerditos* para trabajar la empatía y desmontar prejuicios a través de Lupo, con personajes diversos y positivos: **Leo** (músico creativo), **Sam** (ingeniero constructor en silla de ruedas) y **Nía** (ingeniera ecológica).
 - **Aprender sin miedo a equivocarse:** cada escena incluye un bloque disparatado y animado (Planeta Marte, casa de gelatina, pato de goma, música disco…) que provoca risas sin penalizar el error.
@@ -82,7 +82,7 @@ Toda la infraestructura en la nube, despliegue automatizado, inteligencia artifi
 ### Criterio 5 · Innovación y aplicación de la tecnología (10 puntos)
 - **Motor propio de bloques visuales estilo Scratch 3.0** con geometría de encaje real, **resaltado semántico del alcance** en bucles y condicionales (`SÍ` en verde / `SI NO` en naranja) y **avisos pedagógicos flotantes** (`Popover API` + `CSS Anchor Positioning` con botón `?` táctil).
 - **Intérprete concurrente con reloj virtual pausable (`Paso a paso`):** permite detener la ejecución en cada bocadillo congelando en paralelo los temporizadores de los demás personajes sin desincronizar el relato.
-- **IA generativa de voz aplicada con propósito educativo y sostenibilidad:** uso de **Azure AI Speech (SSML multi-voz)** en modo pregenerado para combinar calidad de audiolibro actoral (5 voces distintas) con 0 € de coste marginal y cero exposición de claves o datos infantiles.
+- **IA generativa de voz aplicada con propósito educativo y sostenibilidad:** uso de **Azure AI Speech (SSML multi-voz)** en modo pregenerado para combinar calidad de audiolibro actoral (9 voces distintas, una por personaje de los dos cuentos) con 0 € de coste marginal y cero exposición de claves o datos infantiles.
 - **Generación de QR 100 % en cliente y libro imprimible sincronizado** con enlaces profundos (`?cuento=...&escena=...&nivel=...`).
 
 ---
@@ -103,7 +103,7 @@ Crea un **Microsoft Form** cortito de 1 minuto para pasar a docentes, familias y
 
 - [x] Código abierto publicado en GitHub con licencia MIT / CC BY-SA 4.0.
 - [x] Web desplegada en **Microsoft Azure Static Web Apps** con CI/CD en **GitHub Actions**.
-- [x] 22 narraciones neuronales multi-personaje generadas con **Microsoft Azure AI Speech** (`francecentral`).
+- [x] 44 narraciones neuronales multi-personaje generadas con **Microsoft Azure AI Speech** (`francecentral`), 22 por cuento.
 - [x] API serverless de impacto 100 % anónimo desplegada en **Microsoft Azure Functions** (`/api/impact`).
 - [x] Conectar cuenta de **Microsoft Azure Table Storage** (`IMPACT_STORAGE_CONNECTION_STRING` en Azure Static Web Apps) para persistencia permanente de los contadores.
 - [x] Verificar candado verde HTTPS de `https://piensacuentos.magicsteam.org/`.
