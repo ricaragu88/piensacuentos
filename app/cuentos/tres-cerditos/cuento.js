@@ -55,6 +55,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "¡Comienza la historia en el bosque!",
       concepto: "Eventos e inicio",
       audio: "./cuentos/tres-cerditos/assets/escena-01.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-01-facil.mp3",
       texto:
         "Los 3 cerditos y el lobo nuevo del bosque. Todo gran cuento, igual que todo programa, necesita un primer evento que lo ponga en marcha. ¡Al pulsar la bandera verde aparece el bosque y comienza la narración!",
       textoFacil: [
@@ -182,6 +183,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "Tres hermanos muy distintos",
       concepto: "Paralelismo, coordenadas y turnos",
       audio: "./cuentos/tres-cerditos/assets/escena-02.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-02-facil.mp3",
       texto:
         "Érase una vez tres cerditos que decidieron comenzar una nueva etapa en sus vidas. Aunque eran hermanos, eran muy distintos entre sí, ¡y eso les encantaba! Cada uno tenía una pasión diferente: 🎨 Leo amaba el arte y la música, 🔨 Sam disfrutaba resolviendo problemas y construyendo cosas, 🌱 y Nía era feliz cultivando y cuidando la naturaleza.",
       textoFacil: [
@@ -384,6 +386,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "La casa de paja y la música de Leo",
       concepto: "Bucle condicional y bucle infinito",
       audio: "./cuentos/tres-cerditos/assets/escena-03.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-03-facil.mp3",
       texto:
         "Cada uno construyó su casa como quiso, reflejando quién era. Leo hizo una casa de paja, rápida de montar, para tener más tiempo para pintar y tocar el tambor.",
       textoFacil: [
@@ -541,6 +544,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "La casa de madera de Sam",
       concepto: "Bucles y efectos sonoros sincronizados",
       audio: "./cuentos/tres-cerditos/assets/escena-04.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-04-facil.mp3",
       texto:
         "Sam diseñó una casa de madera con herramientas, planos e ideas originales.",
       textoFacil: [
@@ -681,6 +685,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "La casa ecológica de Nía",
       concepto: "Bucle con contador vs. bucle condicional",
       audio: "./cuentos/tres-cerditos/assets/escena-05.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-05-facil.mp3",
       texto:
         "Nía usó ladrillos ecológicos y puso un tejado lleno de plantas, creando un rincón verde lleno de vida.",
       textoFacil: [
@@ -850,6 +855,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "Llega Lupo al bosque",
       concepto: "Bucles de movimiento paso a paso",
       audio: "./cuentos/tres-cerditos/assets/escena-06.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-06-facil.mp3",
       texto:
         "Un día, llegó un nuevo habitante al bosque: un lobo llamado Lupo. Era alto, con voz grave y aspecto desaliñado, pero su corazón era amable. Venía de un lugar lejano y buscaba hacer amistades. Sin embargo, por su aspecto, muchos animales pensaban que era peligroso.",
       textoFacil: [
@@ -987,6 +993,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "Lupo visita la casa de Leo",
       concepto: "Estados emocionales y decisiones (si... si no...)",
       audio: "./cuentos/tres-cerditos/assets/escena-07.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-07-facil.mp3",
       texto:
         "Lupo, con mucha ilusión, se acercó a la casa de Leo: —¡Hola! ¡Tu música es genial! ¿Puedo quedarme a escuchar tu música? Pero Leo, asustado, cerró la puerta con rapidez: —¡No quiero problemas, lobo! Triste, Lupo siguió su camino.",
       textoFacil: [
@@ -1172,6 +1179,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "Lupo visita la casa de Sam",
       concepto: "Reconocimiento de patrones y condicionales",
       audio: "./cuentos/tres-cerditos/assets/escena-08.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-08-facil.mp3",
       texto:
         "Luego se acercó a la casa de Sam: —¡Hola! ¡Tu casa es una maravilla! Me encantaría aprender a construir algo así. —¡Vete, lobo! ¡No me engañas! Lupo bajó la mirada, sintiéndose solo otra vez.",
       textoFacil: [
@@ -1351,6 +1359,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "La limonada en casa de Nía",
       concepto: "Cambio de estado por empatía y eventos",
       audio: "./cuentos/tres-cerditos/assets/escena-09.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-09-facil.mp3",
       texto:
         "Finalmente, llegó a la casa de Nía, que regaba su huerto. —Hola, soy nuevo en el bosque. No quiero molestar... solo me siento un poco perdido. Nía lo miró con curiosidad, sin miedo. —¿Te gustaría tomar una limonada y contarme tu historia? Lupo sonrió y se sentó. Le explicó que soñaba con construir una casa, pero no sabía cómo empezar.",
       textoFacil: [
@@ -1505,6 +1514,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "Un equipo para construir el hogar de Lupo",
       concepto: "Mensajes (eventos), pensar vs. decir y trabajo en paralelo",
       audio: "./cuentos/tres-cerditos/assets/escena-10.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-10-facil.mp3",
       texto:
         "Entonces Nía tuvo una idea. Llamó a sus hermanos: —Venid, por favor. Quiero que conozcáis a Lupo. Al principio, Leo y Sam dudaban, pero al escuchar su historia entendieron que se habían dejado llevar por prejuicios. Así, los tres cerditos ayudaron a Lupo a construir su hogar: Leo lo decoró con arte y color, Sam diseñó una estructura firme, y Nía plantó flores y verduras a su alrededor.",
       textoFacil: [
@@ -1691,6 +1701,7 @@ export const CUENTO_TRES_CERDITOS = {
       titulo: "La piscina vecinal y ¡Colorín, colorado!",
       concepto: "Reutilizar lo aprendido y finalizar el programa",
       audio: "./cuentos/tres-cerditos/assets/escena-11.mp3",
+      audioFacil: "./cuentos/tres-cerditos/assets/escena-11-facil.mp3",
       texto:
         "Y con lo aprendido gracias a los tres cerditos, Lupo se animó a construir una piscina para que la usara toda la vecindad. Desde entonces, Lupo fue uno más en la comunidad. Jugaban, trabajaban juntos, compartían cuentos, y aprendieron que la apariencia no define a nadie, que todos merecen una oportunidad, y que la diversidad hace del bosque un lugar mejor. Y colorín, colorado, un nuevo amigo se había quedado. FIN.",
       textoFacil: [
