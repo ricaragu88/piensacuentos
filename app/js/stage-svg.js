@@ -3,6 +3,8 @@
  * Mismo motor visual para el juego interactivo y para la impresión nítida del libro en papel.
  */
 
+import { tStage, tActorName, tStory, tOption } from "./i18n.js";
+
 function escapeXml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -166,7 +168,7 @@ function renderStrawHouse(x, y, progress = 3, doorState = "abierta", scale = 1) 
                doorState === "cerrada"
                  ? `<rect x="-20" y="16" width="40" height="52" rx="4" fill="#B45309" stroke="#78350F" stroke-width="3"/>
                     <circle cx="11" cy="44" r="3.5" fill="#FDE047"/>
-                    <text x="0" y="8" text-anchor="middle" font-size="11" font-weight="700" fill="#78350F">¡CLAC!</text>`
+                    <text x="0" y="8" text-anchor="middle" font-size="11" font-weight="700" fill="#78350F">${escapeXml(tStage("¡CLAC!"))}</text>`
                  : `<rect x="-20" y="16" width="40" height="52" rx="4" fill="#6B3E14" stroke="#78350F" stroke-width="3"/>`
              }`
           : ""
@@ -269,7 +271,7 @@ function renderJellyHouse(x, y, scale = 1) {
       <path d="M -60 66 Q -66 10 -44 -26 Q 0 -58 44 -26 Q 66 10 60 66 Z" fill="url(#jellyGrad)" stroke="#BE185D" stroke-width="3"/>
       <ellipse cx="-20" cy="-16" rx="14" ry="7" transform="rotate(-20 -20 -16)" fill="#FBCFE8" opacity="0.75"/>
       <rect x="-18" y="20" width="36" height="46" rx="18" fill="#831843" stroke="#F472B6" stroke-width="2.5"/>
-      <text x="0" y="-44" text-anchor="middle" font-size="13" font-weight="800" fill="#BE185D">¡BOING!</text>
+      <text x="0" y="-44" text-anchor="middle" font-size="13" font-weight="800" fill="#BE185D">${escapeXml(tStage("¡BOING!"))}</text>
     </g>
   `;
 }
@@ -292,7 +294,7 @@ function renderLupoHouse(x, y, parts = {}) {
     return `
       <g transform="translate(${x},${y})">
         <rect x="-78" y="42" width="156" height="24" rx="8" fill="#E7D3B0" stroke="#A16207" stroke-width="2" stroke-dasharray="6 4"/>
-        <text x="0" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#78350F">Parcela de Lupo</text>
+        <text x="0" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#78350F">${escapeXml(tStage("Parcela de Lupo"))}</text>
       </g>
     `;
   }
@@ -341,7 +343,7 @@ function renderPool(x, y, progress = 0, isJelly = false) {
         <ellipse cx="0" cy="18" rx="102" ry="36" fill="#E2E8F0" stroke="#64748B" stroke-width="3"/>
         <ellipse cx="0" cy="18" rx="90" ry="27" fill="url(#jellyGrad)" stroke="#BE185D" stroke-width="2.5"/>
         <path d="M -52 14 Q -32 4 -12 14 T 28 14 T 62 14" fill="none" stroke="#FCE7F3" stroke-width="3.5" stroke-linecap="round"/>
-        <text x="0" y="23" text-anchor="middle" font-size="13" font-weight="800" fill="#FFFFFF">¡GELATINA BOING!</text>
+        <text x="0" y="23" text-anchor="middle" font-size="13" font-weight="800" fill="#FFFFFF">${escapeXml(tStage("¡GELATINA BOING!"))}</text>
       </g>
     `;
   }
@@ -349,7 +351,7 @@ function renderPool(x, y, progress = 0, isJelly = false) {
     return `
       <g transform="translate(${x},${y})">
         <ellipse cx="0" cy="18" rx="92" ry="30" fill="#E6D5B8" stroke="#A16207" stroke-width="2.5" stroke-dasharray="7 5"/>
-        <text x="0" y="23" text-anchor="middle" font-size="13" font-weight="700" fill="#78350F">Zona de la piscina</text>
+        <text x="0" y="23" text-anchor="middle" font-size="13" font-weight="700" fill="#78350F">${escapeXml(tStage("Zona de la piscina"))}</text>
       </g>
     `;
   }
@@ -393,7 +395,7 @@ function renderBasket(x, y, full = true, rocket = false) {
                <rect x="-5" y="-12" width="10" height="22" rx="4" fill="#EF4444" stroke="#991B1B" stroke-width="1.8"/>
                <polygon points="-5,10 5,10 0,24" fill="#FACC15"/>
              </g>
-             <text x="0" y="-32" text-anchor="middle" font-size="11.5" font-weight="800" fill="#DC2626">🚀 ¡FIIUUU!</text>`
+             <text x="0" y="-32" text-anchor="middle" font-size="11.5" font-weight="800" fill="#DC2626">${escapeXml(tStage("🚀 ¡FIIUUU!"))}</text>`
           : ""
       }
       <path d="M -16 -2 Q 0 -24 16 -2" fill="none" stroke="#92400E" stroke-width="3.2" stroke-linecap="round"/>
@@ -469,14 +471,14 @@ function renderMeriendaInvention(x, y, progress = 0, bubblesGag = false) {
         progress >= 3 ? "#4ADE80" : progress >= 1 ? "#FACC15" : "#94A3B8"
       }">${
         bubblesGag
-          ? "🫧 ¡POMPAS!"
+          ? tStage("🫧 ¡POMPAS!")
           : progress >= 3
-            ? "✅ ¡LISTA!"
+            ? tStage("✅ ¡LISTA!")
             : progress === 2
               ? "⚙️ 2 / 3"
               : progress === 1
                 ? "⚙️ 1 / 3"
-                : "⚙️ INVENTO"
+                : tStage("⚙️ INVENTO")
       }</text>
       <!-- Engranajes laterales -->
       ${renderGear(-44, 6, 10, progress >= 1 ? "#F59E0B" : "#CBD5E1", "#78350F")}
@@ -497,7 +499,7 @@ function renderMeriendaInvention(x, y, progress = 0, bubblesGag = false) {
              <circle cx="20" cy="36" r="6" fill="#4ADE80" stroke="#15803D" stroke-width="1.8"/>`
           : ""
       }
-      <text x="0" y="66" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369A1">Merienda-Mática</text>
+      <text x="0" y="66" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369A1">${escapeXml(tStage("Merienda-Mática"))}</text>
     </g>
   `;
 }
@@ -519,7 +521,7 @@ function renderMeriendaTable(x, y, plates = 0, iceCreamTower = false) {
              <circle cx="4" cy="-57" r="12" fill="#4ADE80" stroke="#15803D" stroke-width="2"/>
              <circle cx="0" cy="-72" r="10" fill="#38BDF8" stroke="#0369A1" stroke-width="2"/>
              <circle cx="0" cy="-84" r="4.5" fill="#DC2626"/>
-             <text x="0" y="-94" text-anchor="middle" font-size="11.5" font-weight="800" fill="#BE185D">🍦 ¡TORRE DE HELADO!</text>`
+             <text x="0" y="-94" text-anchor="middle" font-size="11.5" font-weight="800" fill="#BE185D">${escapeXml(tStage("🍦 ¡TORRE DE HELADO!"))}</text>`
           : `${
               plates >= 1
                 ? `<g transform="translate(-40,8)"><ellipse cx="0" cy="4" rx="14" ry="5" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8"/><circle cx="-4" cy="0" r="5" fill="#F59E0B"/><circle cx="5" cy="0" r="4.5" fill="#EF4444"/></g>`
@@ -602,7 +604,7 @@ function renderBackdrop(backdrop, props = {}) {
                  <circle cx="10" cy="-2" r="10" fill="#FACC15" stroke="#CA8A04" stroke-width="2"/>
                  <polygon points="18,-3 28,0 18,4" fill="#F97316"/>
                  <circle cx="13" cy="-4" r="2" fill="#1E293B"/>
-                 <text x="4" y="-18" text-anchor="middle" font-size="12" font-weight="800" fill="#B45309">¡CUAC!</text>
+                 <text x="4" y="-18" text-anchor="middle" font-size="12" font-weight="800" fill="#B45309">${escapeXml(tStage("¡CUAC!"))}</text>
                </g>`
             : ""
         }
@@ -659,7 +661,7 @@ function renderBackdrop(backdrop, props = {}) {
                  <rect x="12" y="22" width="6" height="22" fill="#78350F"/>
                  <path d="M -16 0 Q 0 18 16 0 Z" fill="#4ADE80" stroke="#15803D" stroke-width="2"/>
                  <path d="M 2 -14 L 8 -2 L 15 -2 L 15 4 L 2 4 Z" fill="#FB7185" stroke="#9F1239" stroke-width="1.5"/>
-                 <text x="0" y="-18" text-anchor="middle" font-size="11" font-weight="800" fill="#15803D">¡Sopa rara!</text>
+                 <text x="0" y="-18" text-anchor="middle" font-size="11" font-weight="800" fill="#15803D">${escapeXml(tStage("¡Sopa rara!"))}</text>
                </g>`
             : props.limonada
               ? `<g transform="translate(310,305)">
@@ -732,9 +734,9 @@ function renderBackdrop(backdrop, props = {}) {
         <g transform="translate(310,248)">
           <rect x="-4" y="0" width="8" height="72" rx="3" fill="#78350F"/>
           <polygon points="-2,6 68,6 78,16 68,26 -2,26" fill="#FEF08A" stroke="#A16207" stroke-width="2.2"/>
-          <text x="34" y="20" text-anchor="middle" font-size="10.5" font-weight="800" fill="#713F12">🌸 Flores</text>
+          <text x="34" y="20" text-anchor="middle" font-size="10.5" font-weight="800" fill="#713F12">${escapeXml(tStage("🌸 Flores"))}</text>
           <polygon points="-2,32 62,32 72,42 62,52 -2,52" fill="#CBD5E1" stroke="#334155" stroke-width="2.2"/>
-          <text x="31" y="46" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1E293B">🌑 Oscuro</text>
+          <text x="31" y="46" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1E293B">${escapeXml(tStage("🌑 Oscuro"))}</text>
         </g>
         <!-- Flores en el sendero correcto -->
         ${renderFlower(415, 276, "#FB7185", 0.9)}
@@ -751,7 +753,7 @@ function renderBackdrop(backdrop, props = {}) {
                  <circle cx="-35" cy="2" r="10" fill="#FBCFE8" stroke="#EC4899" stroke-width="2"/>
                  <circle cx="0" cy="-4" r="11" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
                  <circle cx="38" cy="4" r="10" fill="#FDE68A" stroke="#D97706" stroke-width="2"/>
-                 <text x="0" y="-22" text-anchor="middle" font-size="13" font-weight="800" fill="#7C2D12">🍫 ¡ATAJO DE CHOCOLATE!</text>
+                 <text x="0" y="-22" text-anchor="middle" font-size="13" font-weight="800" fill="#7C2D12">${escapeXml(tStage("🍫 ¡ATAJO DE CHOCOLATE!"))}</text>
                </g>`
             : ""
         }
@@ -776,7 +778,7 @@ function renderBackdrop(backdrop, props = {}) {
         <!-- Contador visual del ramo en la cesta -->
         <g transform="translate(525,74)">
           <rect x="-78" y="-22" width="156" height="44" rx="16" fill="rgba(255,255,255,0.92)" stroke="#F59E0B" stroke-width="2.4"/>
-          <text x="0" y="-2" text-anchor="middle" font-size="11.5" font-weight="800" fill="#92400E">🌸 Flores en la cesta</text>
+          <text x="0" y="-2" text-anchor="middle" font-size="11.5" font-weight="800" fill="#92400E">${escapeXml(tStage("🌸 Flores en la cesta"))}</text>
           <text x="0" y="15" text-anchor="middle" font-size="14" font-weight="800" fill="#DB2777">${"🌸".repeat(Math.min(4, picked)) || "0 / 3"} ${picked > 0 ? `(${picked})` : ""}</text>
         </g>
       `;
@@ -1357,16 +1359,16 @@ function inferSignKey(actorId, bubble) {
   if (bubble.sign) return bubble.sign;
   if (actorId !== "caperucita") return null;
   const low = String(bubble.text || "").toLowerCase();
-  if (/\bcomer\b|hambre|merienda|comida|repart/i.test(low)) return "comer";
-  if (/\bayuda\b|ayudar|te ayudo/i.test(low)) return "ayuda";
-  if (/\bgracias\b/i.test(low)) return "gracias";
-  if (/\bamigo\b|amigos|mañana|adiós|hasta pronto/i.test(low)) return "amigo";
-  if (/\bflor|flores|ramo\b/i.test(low)) return "flores";
-  if (/\bcesta\b|cohete/i.test(low)) return "cesta";
-  if (/\bcamino\b|sendero|atajo|vamos|juntos/i.test(low)) return "camino";
-  if (/\babuela\b|casa\b|invento/i.test(low)) return "casa";
-  if (/\bhola\b|mamá/i.test(low)) return "hola";
-  if (/\bsusto\b|miedo|socorro|qué susto/i.test(low)) return "miedo";
+  if (/\bcomer\b|hambre|merienda|comida|repart|\beat\b|hungry|snack|food|share/i.test(low)) return "comer";
+  if (/\bayuda\b|ayudar|te ayudo|\bhelp\b/i.test(low)) return "ayuda";
+  if (/\bgracias\b|\bthank/i.test(low)) return "gracias";
+  if (/\bamigo\b|amigos|mañana|adiós|hasta pronto|\bfriend|tomorrow|bye|see you/i.test(low)) return "amigo";
+  if (/\bflor|flores|ramo\b|flower|bouquet/i.test(low)) return "flores";
+  if (/\bcesta\b|cohete|\bbasket\b|rocket/i.test(low)) return "cesta";
+  if (/\bcamino\b|sendero|atajo|vamos|juntos|\bpath\b|trail|shortcut|together/i.test(low)) return "camino";
+  if (/\babuela\b|casa\b|invento|grandma|house|cottage|invention/i.test(low)) return "casa";
+  if (/\bhola\b|mamá|\bhi\b|\bhello\b|\bmom\b/i.test(low)) return "hola";
+  if (/\bsusto\b|miedo|socorro|qué susto|scare|fright|afraid/i.test(low)) return "miedo";
   return "signar";
 }
 
@@ -1463,7 +1465,7 @@ function renderSignGlyph(signKey, cx, cy, scale = 1) {
     <g transform="translate(${cx},${cy}) scale(${scale})">
       <rect x="-17" y="-17" width="34" height="34" rx="9" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.8"/>
       <g transform="translate(0,-2)">${glyph}</g>
-      <text x="0" y="14.5" text-anchor="middle" font-size="6.4" font-weight="800" fill="#0369A1" font-family="Trebuchet MS, Segoe UI, sans-serif">${label}</text>
+      <text x="0" y="14.5" text-anchor="middle" font-size="6.4" font-weight="800" fill="#0369A1" font-family="Trebuchet MS, Segoe UI, sans-serif">${escapeXml(tStage(label))}</text>
     </g>
   `;
 }
@@ -1577,7 +1579,7 @@ function renderOverlays(state) {
     svg += `
       <g class="stage-notes" fill="#7C3AED" font-size="28" font-weight="800">
         <text x="190" y="128">🎼</text>
-        <text x="275" y="96" fill="#EC4899">¡LAAA-LAAA!</text>
+        <text x="275" y="96" fill="#EC4899">${escapeXml(tStage("¡LAAA-LAAA!"))}</text>
         <text x="455" y="128" fill="#F59E0B">♫</text>
       </g>
     `;
@@ -1597,7 +1599,7 @@ function renderOverlays(state) {
     svg += `
       <g transform="translate(425,132)">
         <rect x="-56" y="-20" width="112" height="36" rx="14" fill="#FEF3C7" stroke="#DC2626" stroke-width="2.5"/>
-        <text x="0" y="4" text-anchor="middle" font-size="15" font-weight="800" fill="#B91C1C">¡GRRRRR!</text>
+        <text x="0" y="4" text-anchor="middle" font-size="15" font-weight="800" fill="#B91C1C">${escapeXml(tStage("¡GRRRRR!"))}</text>
       </g>
     `;
   }
@@ -1606,7 +1608,7 @@ function renderOverlays(state) {
     svg += `
       <g transform="translate(470,118)">
         <rect x="-78" y="-20" width="156" height="38" rx="16" fill="#FEF9C3" stroke="#D97706" stroke-width="2.4"/>
-        <text x="0" y="4" text-anchor="middle" font-size="13" font-weight="800" fill="#92400E">🍽️ ¡Gluglú! Tiene hambre</text>
+        <text x="0" y="4" text-anchor="middle" font-size="13" font-weight="800" fill="#92400E">${escapeXml(tStage("🍽️ ¡Gluglú! Tiene hambre"))}</text>
       </g>
     `;
   }
@@ -1615,7 +1617,7 @@ function renderOverlays(state) {
     svg += `
       <g transform="translate(205,112)">
         <rect x="-86" y="-18" width="172" height="34" rx="15" fill="#DCFCE7" stroke="#16A34A" stroke-width="2.3"/>
-        <text x="0" y="4" text-anchor="middle" font-size="12.5" font-weight="800" fill="#166534">🔍 ¡Pistas vistas: está perdido!</text>
+        <text x="0" y="4" text-anchor="middle" font-size="12.5" font-weight="800" fill="#166534">${escapeXml(tStage("🔍 ¡Pistas vistas: está perdido!"))}</text>
       </g>
     `;
   }
@@ -1624,8 +1626,8 @@ function renderOverlays(state) {
     svg += `
       <g transform="translate(320,86)">
         <rect x="-118" y="-34" width="236" height="64" rx="28" fill="rgba(255,255,255,0.95)" stroke="#8B5CF6" stroke-width="2.6" stroke-dasharray="6 3"/>
-        <text x="0" y="-10" text-anchor="middle" font-size="12" font-weight="800" fill="#5B21B6">✨ Recuerdo del Lobo:</text>
-        <text x="0" y="10" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">🩹 La Abuela le curó una pata ❤️</text>
+        <text x="0" y="-10" text-anchor="middle" font-size="12" font-weight="800" fill="#5B21B6">${escapeXml(tStage("✨ Recuerdo del Lobo:"))}</text>
+        <text x="0" y="10" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">${escapeXml(tStage("🩹 La Abuela le curó una pata ❤️"))}</text>
       </g>
     `;
   }
@@ -1642,8 +1644,8 @@ function renderOverlays(state) {
       <g transform="translate(320,58)">
         <rect x="-126" y="-24" width="252" height="48" rx="22" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.8"/>
         ${renderSignGlyph(key, -94, 0, 0.96)}
-        <text x="20" y="-2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0369A1">Lengua de signos</text>
-        <text x="20" y="14" text-anchor="middle" font-size="15" font-weight="800" fill="#0F172A">Signo: «${labelMap[key] || escapeXml(key)}»</text>
+        <text x="20" y="-2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0369A1">${escapeXml(tStage("Lengua de signos"))}</text>
+        <text x="20" y="14" text-anchor="middle" font-size="15" font-weight="800" fill="#0F172A">${escapeXml(tStage("Signo:"))} «${escapeXml(tStage(labelMap[key] || key))}»</text>
       </g>
     `;
   }
@@ -1651,8 +1653,8 @@ function renderOverlays(state) {
   if (state.props?.flamenco) {
     svg += `
       <g fill="#DC2626" font-size="22" font-weight="800">
-        <text x="180" y="112">💃 ¡OLÉ!</text>
-        <text x="395" y="122" fill="#F59E0B">♪ ♫ ¡TACA-TÁ!</text>
+        <text x="180" y="112">${escapeXml(tStage("💃 ¡OLÉ!"))}</text>
+        <text x="395" y="122" fill="#F59E0B">${escapeXml(tStage("♪ ♫ ¡TACA-TÁ!"))}</text>
       </g>
     `;
   }
@@ -1663,7 +1665,7 @@ function renderOverlays(state) {
         <circle cx="250" cy="120" r="11" fill="#EF4444" stroke="#991B1B" stroke-width="2"/>
         <circle cx="315" cy="96" r="11" fill="#22C55E" stroke="#15803D" stroke-width="2"/>
         <circle cx="380" cy="120" r="11" fill="#FACC15" stroke="#A16207" stroke-width="2"/>
-        <text x="315" y="76" text-anchor="middle" font-size="13" font-weight="800" fill="#B91C1C">🍎 ¡MALABARES!</text>
+        <text x="315" y="76" text-anchor="middle" font-size="13" font-weight="800" fill="#B91C1C">${escapeXml(tStage("🍎 ¡MALABARES!"))}</text>
       </g>
     `;
   }
@@ -1671,7 +1673,7 @@ function renderOverlays(state) {
   if (state.props?.jota) {
     svg += `
       <g font-size="20" font-weight="800">
-        <text x="320" y="102" text-anchor="middle" fill="#DC2626">🎶 ¡A LA JOTA, JOTA DEL BOSQUE! 🎶</text>
+        <text x="320" y="102" text-anchor="middle" fill="#DC2626">${escapeXml(tStage("🎶 ¡A LA JOTA, JOTA DEL BOSQUE! 🎶"))}</text>
       </g>
     `;
   }
@@ -1679,7 +1681,7 @@ function renderOverlays(state) {
   if (state.props?.patinete) {
     svg += `
       <g font-size="18" font-weight="800" fill="#0284C7">
-        <text x="320" y="106" text-anchor="middle">🛴💨 ¡PATINETE SUPERSÓNICO!</text>
+        <text x="320" y="106" text-anchor="middle">${escapeXml(tStage("🛴💨 ¡PATINETE SUPERSÓNICO!"))}</text>
       </g>
     `;
   }
@@ -1690,7 +1692,7 @@ function renderOverlays(state) {
         <circle cx="170" cy="128" r="24" fill="rgba(186,230,253,0.6)" stroke="#38BDF8" stroke-width="2.4"/>
         <circle cx="290" cy="94" r="30" fill="rgba(251,207,232,0.6)" stroke="#EC4899" stroke-width="2.4"/>
         <circle cx="430" cy="116" r="22" fill="rgba(221,214,254,0.65)" stroke="#8B5CF6" stroke-width="2.4"/>
-        <text x="315" y="64" text-anchor="middle" font-size="14" font-weight="800" fill="#0369A1">🫧 ¡LLUVIA DE POMPAS GIGANTES!</text>
+        <text x="315" y="64" text-anchor="middle" font-size="14" font-weight="800" fill="#0369A1">${escapeXml(tStage("🫧 ¡LLUVIA DE POMPAS GIGANTES!"))}</text>
       </g>
     `;
   }
@@ -1699,7 +1701,7 @@ function renderOverlays(state) {
     svg += `
       <g font-size="20" font-weight="800">
         <text x="130" y="110">🥕</text><text x="235" y="88">🎉</text>
-        <text x="320" y="112" text-anchor="middle" fill="#EA580C">🥕 ¡CONFETI DE ZANAHORIAS! 🥕</text>
+        <text x="320" y="112" text-anchor="middle" fill="#EA580C">${escapeXml(tStage("🥕 ¡CONFETI DE ZANAHORIAS! 🥕"))}</text>
         <text x="445" y="88">🥕</text><text x="530" y="114">🎉</text>
       </g>
     `;
@@ -1709,7 +1711,7 @@ function renderOverlays(state) {
     svg += `
       <g transform="translate(320,56)">
         <rect x="-126" y="-20" width="252" height="38" rx="19" fill="#FEF08A" stroke="#CA8A04" stroke-width="2.5"/>
-        <text x="0" y="4" text-anchor="middle" font-size="13.5" font-weight="700" fill="#713F12">✉ Mensaje: "${escapeXml(state.props.mensajeActivo)}"</text>
+        <text x="0" y="4" text-anchor="middle" font-size="13.5" font-weight="700" fill="#713F12">${escapeXml(tStage("✉ Mensaje:"))} "${escapeXml(tOption(state.props.mensajeActivo))}"</text>
       </g>
     `;
   }
@@ -1725,7 +1727,7 @@ function renderOverlays(state) {
       .join("")}
       <g transform="translate(320,56)">
         <rect x="-112" y="-22" width="224" height="42" rx="21" fill="#16A34A" stroke="#FFFFFF" stroke-width="3"/>
-        <text x="0" y="6" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">¡FIN! Colorín, colorado</text>
+        <text x="0" y="6" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">${escapeXml(tStage("¡FIN! Colorín, colorado"))}</text>
       </g>
     </g>`;
   }
@@ -1736,7 +1738,7 @@ function renderOverlays(state) {
 /**
  * Genera el SVG completo de un estado de escenario (usado en directo y al imprimir)
  */
-export function renderStageSvg(stageState, { title = "Escena del cuento" } = {}) {
+export function renderStageSvg(stageState, { title = tStage("Escena del cuento") } = {}) {
   const backdrop = stageState.backdrop || "Bosque";
   const props = stageState.props || {};
   const characters = stageState.characters || {};
@@ -1769,7 +1771,7 @@ export function renderStageSvg(stageState, { title = "Escena del cuento" } = {})
     else if (id === "lobo") body = renderCaperucitaWolfCharacter(ch);
     else body = renderPigCharacter(id, ch);
 
-    const label = labelMap[id] || id;
+    const label = tActorName(id, labelMap[id] || id);
     const pillW = Math.max(48, label.length * 7.2 + 16);
 
     charSvgs.push(`
@@ -1787,7 +1789,7 @@ export function renderStageSvg(stageState, { title = "Escena del cuento" } = {})
         id,
         sx,
         sy,
-        text: ch.bubble.text,
+        text: tStory(ch.bubble.text),
         mode: ch.bubble.mode,
         sign: ch.bubble.sign || null,
       });

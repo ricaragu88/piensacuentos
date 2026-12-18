@@ -5,6 +5,7 @@
  */
 
 import { soundEngine } from "./speech-audio.js";
+import { t, tOption, tStory } from "./i18n.js";
 
 export const BACKDROP_OPTIONS = [
   "Bosque",
@@ -243,31 +244,32 @@ export function getBlockExplanation(block, { level = 1, branch = "main" } = {}) 
   switch (block.type) {
     case "repeat": {
       const n = Number(block.times ?? 3);
+      const unit = n === 1 ? t("exp.time_one") : t("exp.time_many");
       return {
-        badge: `🔁 Repetir (${n} ${n === 1 ? "vez" : "veces"})`,
-        text: `Todo lo que está aquí dentro se repite ${n} ${n === 1 ? "vez" : "veces"} seguidas.`,
+        badge: t("exp.repeat_badge", { n, unit }),
+        text: t("exp.repeat_text", { n, unit }),
       };
     }
     case "repeat_until":
       return {
-        badge: "🔁 Repetir hasta que",
-        text: `Repite todo lo que está aquí dentro una y otra vez hasta que «${block.condition || "se cumpla"}».`,
+        badge: t("exp.repeat_until_badge"),
+        text: t("exp.repeat_until_text", { cond: tOption(block.condition) || "..." }),
       };
     case "forever":
       return {
-        badge: "♾️ Por siempre",
-        text: "Todo lo que está dentro de este bloque se repite sin parar.",
+        badge: t("exp.forever_badge"),
+        text: t("exp.forever_text"),
       };
     case "if_else":
       if (branch === "else") {
         return {
-          badge: "↪️ Si NO se cumple",
-          text: `Si NO se cumple «${block.condition || "esta condición"}», salta arriba y hace solo los bloques de aquí abajo.`,
+          badge: t("exp.else_badge"),
+          text: t("exp.else_text", { cond: tOption(block.condition) || "..." }),
         };
       }
       return {
-        badge: "🔀 Si se cumple esta condición",
-        text: `Si se cumple «${block.condition || "esta condición"}», hace solo los bloques de arriba (SÍ). Si no, baja a «si no».`,
+        badge: t("exp.if_badge"),
+        text: t("exp.if_text", { cond: tOption(block.condition) || "..." }),
       };
     default:
       break;
@@ -278,33 +280,35 @@ export function getBlockExplanation(block, { level = 1, branch = "main" } = {}) 
     switch (block.type) {
       case "when_flag":
         return {
-          badge: "🏁 Inicio del guion",
-          text: "Cuando pulsas la bandera verde ⚑, empiezan en orden todos los bloques de debajo.",
+          badge: t("exp.flag_badge"),
+          text: t("exp.flag_text"),
         };
       case "when_receive":
         return {
-          badge: "📬 Al recibir mensaje",
-          text: `Este personaje espera hasta que alguien envíe el mensaje «${block.message || "aviso"}».`,
+          badge: t("exp.receive_badge"),
+          text: t("exp.receive_text", { msg: tOption(block.message) || "..." }),
         };
       case "broadcast":
         return {
-          badge: "📣 Enviar mensaje",
-          text: `Manda el aviso «${block.message || "mensaje"}» para despertar a otros personajes.`,
+          badge: t("exp.broadcast_badge"),
+          text: t("exp.broadcast_text", { msg: tOption(block.message) || "..." }),
         };
-      case "wait":
+      case "wait": {
+        const extra = block.waitFor ? ` (${tStory(block.waitFor)})` : "";
         return {
-          badge: "⏳ Pausa de turno",
-          text: `Espera ${block.seconds ?? 1} s${block.waitFor ? ` (${block.waitFor})` : ""} para dejar hablar o actuar antes a otro personaje.`,
+          badge: t("exp.wait_badge"),
+          text: t("exp.wait_text", { sec: block.seconds ?? 1, extra }),
         };
+      }
       case "stop_all":
         return {
-          badge: "🛑 Detener todos",
-          text: "Cierra el guion y detiene todos los bloques de la escena.",
+          badge: t("exp.stop_badge"),
+          text: t("exp.stop_text"),
         };
       case "slot":
         return {
-          badge: "🧩 Hueco del reto",
-          text: "Toca uno de los bloques de la paleta de abajo para encajarlo en este hueco.",
+          badge: t("exp.slot_badge"),
+          text: t("exp.slot_text"),
         };
       default:
         return null;
@@ -316,18 +320,19 @@ export function getBlockExplanation(block, { level = 1, branch = "main" } = {}) 
 function getScopeChipText(block, branch = "then") {
   if (block.type === "repeat") {
     const n = Number(block.times ?? 3);
-    return `🔁 Todo lo de dentro se repite ${n} ${n === 1 ? "vez" : "veces"}`;
+    const unit = n === 1 ? t("exp.time_one") : t("exp.time_many");
+    return t("scope.repeat", { n, unit });
   }
   if (block.type === "repeat_until") {
-    return `🔁 Se repite hasta «${block.condition || "..."}»`;
+    return t("scope.repeat_until", { cond: tOption(block.condition) || "..." });
   }
   if (block.type === "forever") {
-    return "♾️ Se repite sin parar todo lo de dentro";
+    return t("scope.forever");
   }
   if (block.type === "if_else") {
     return branch === "else"
-      ? `↪️ Si NO se cumple «${block.condition || "..."}»`
-      : `✅ Si SÍ se cumple «${block.condition || "..."}»`;
+      ? t("scope.else", { cond: tOption(block.condition) || "..." })
+      : t("scope.then", { cond: tOption(block.condition) || "..." });
   }
   return "";
 }
@@ -357,7 +362,7 @@ function attachBlockTooltip({
   helpBtn.setAttribute("popovertargetaction", "show");
   helpBtn.setAttribute("interestfor", tipId);
   helpBtn.setAttribute("aria-expanded", "false");
-  helpBtn.setAttribute("aria-label", `Explicación de ${initialInfo.badge}`);
+  helpBtn.setAttribute("aria-label", t("blk.tip_aria", { badge: initialInfo.badge }));
   helpBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
 
   const tooltip = document.createElement("div");
@@ -605,7 +610,7 @@ function createSelect(options, value, editable, ariaLabel, onChange) {
   if (!editable) {
     const pill = document.createElement("span");
     pill.className = "blk-pill";
-    pill.textContent = value;
+    pill.textContent = tOption(value);
     return pill;
   }
   const sel = document.createElement("select");
@@ -615,7 +620,7 @@ function createSelect(options, value, editable, ariaLabel, onChange) {
   for (const opt of fullOptions) {
     const o = document.createElement("option");
     o.value = opt;
-    o.textContent = opt;
+    o.textContent = tOption(opt);
     if (opt === value) o.selected = true;
     sel.append(o);
   }
@@ -688,7 +693,7 @@ function buildBlockHeaderContent(block, editable, onMutate, storyOptions = null)
 
   switch (block.type) {
     case "when_flag":
-      frag.append(txt("al hacer clic en"));
+      frag.append(txt(t("blk.when_flag")));
       {
         const flag = document.createElement("span");
         flag.className = "blk-flag-icon";
@@ -699,166 +704,176 @@ function buildBlockHeaderContent(block, editable, onMutate, storyOptions = null)
       break;
     case "when_receive":
       frag.append(
-        txt("al recibir"),
-        createSelect(msgOpts, block.message || msgOpts[0], editable, "Mensaje recibido", (v) =>
+        txt(t("blk.when_receive")),
+        createSelect(msgOpts, block.message || msgOpts[0], editable, t("blk.when_receive"), (v) =>
           onMutate("message", v)
         )
       );
       break;
     case "broadcast":
       frag.append(
-        txt("enviar mensaje"),
-        createSelect(msgOpts, block.message || msgOpts[0], editable, "Mensaje a enviar", (v) =>
+        txt(t("blk.broadcast")),
+        createSelect(msgOpts, block.message || msgOpts[0], editable, t("blk.broadcast"), (v) =>
           onMutate("message", v)
         )
       );
       break;
     case "wait":
       frag.append(
-        txt("esperar"),
-        createNumberInput(block.seconds ?? 1, editable, "Segundos de espera", { min: 0, max: 10, step: 0.5 }, (v) =>
+        txt(t("blk.wait")),
+        createNumberInput(block.seconds ?? 1, editable, t("blk.seconds"), { min: 0, max: 10, step: 0.5 }, (v) =>
           onMutate("seconds", v)
         ),
-        txt("segundos")
+        txt(t("blk.seconds"))
       );
       if (block.waitFor) {
         const tag = document.createElement("span");
         tag.className = "blk-wait-tag";
-        tag.textContent = `⏳ ${block.waitFor}`;
+        tag.textContent = `⏳ ${tStory(block.waitFor)}`;
         frag.append(tag);
       }
       break;
     case "repeat":
       frag.append(
-        txt("repetir"),
-        createNumberInput(block.times ?? 3, editable, "Número de repeticiones", { min: 0, max: 12, step: 1 }, (v) =>
+        txt(t("blk.repeat")),
+        createNumberInput(block.times ?? 3, editable, t("blk.repeat"), { min: 0, max: 12, step: 1 }, (v) =>
           onMutate("times", v)
         ),
-        txt("veces")
+        txt(t("blk.times"))
       );
       break;
     case "repeat_until":
       frag.append(
-        txt("repetir hasta que"),
-        hex(block.condition || condOpts[0], condOpts, "Condición del bucle", "condition")
+        txt(t("blk.repeat_until")),
+        hex(block.condition || condOpts[0], condOpts, t("blk.repeat_until"), "condition")
       );
       break;
     case "forever":
-      frag.append(txt("por siempre"));
+      frag.append(txt(t("blk.forever")));
       break;
     case "if_else":
       frag.append(
-        txt("si"),
-        hex(block.condition || condOpts[0], condOpts, "Condición", "condition"),
-        txt("entonces")
+        txt(t("blk.if")),
+        hex(block.condition || condOpts[0], condOpts, t("blk.if"), "condition"),
+        txt(t("blk.then"))
       );
       break;
     case "stop_all":
-      frag.append(txt("detener"), createSelect(["todos"], "todos", false, "Detener", () => {}));
+      frag.append(txt(t("blk.stop")), createSelect(["todos"], "todos", false, t("blk.stop"), () => {}));
       break;
     case "go_to":
       frag.append(
-        txt("ir a x:"),
-        createNumberInput(block.x ?? 0, editable, "Posición X", { min: -220, max: 220, step: 10 }, (v) =>
+        txt(t("blk.go_to_x")),
+        createNumberInput(block.x ?? 0, editable, "X", { min: -220, max: 220, step: 10 }, (v) =>
           onMutate("x", v)
         ),
-        txt("y:"),
-        createNumberInput(block.y ?? 0, editable, "Posición Y", { min: -120, max: 120, step: 10 }, (v) =>
+        txt(t("blk.y")),
+        createNumberInput(block.y ?? 0, editable, "Y", { min: -120, max: 120, step: 10 }, (v) =>
           onMutate("y", v)
         )
       );
       break;
     case "move_steps":
       frag.append(
-        txt("mover"),
-        createNumberInput(block.steps ?? 20, editable, "Pasos a mover", { min: -60, max: 60, step: 5 }, (v) =>
+        txt(t("blk.move")),
+        createNumberInput(block.steps ?? 20, editable, t("blk.steps"), { min: -60, max: 60, step: 5 }, (v) =>
           onMutate("steps", v)
         ),
-        txt("pasos")
+        txt(t("blk.steps"))
       );
       break;
     case "glide":
       frag.append(
-        txt("deslizar en"),
-        createNumberInput(block.seconds ?? 1.5, editable, "Segundos", { min: 0.5, max: 5, step: 0.5 }, (v) =>
+        txt(t("blk.glide_in")),
+        createNumberInput(block.seconds ?? 1.5, editable, t("blk.seconds"), { min: 0.5, max: 5, step: 0.5 }, (v) =>
           onMutate("seconds", v)
         ),
-        txt("segs a x:"),
-        createNumberInput(block.x ?? 140, editable, "Destino X", { min: -220, max: 220, step: 10 }, (v) =>
+        txt(t("blk.secs_to_x")),
+        createNumberInput(block.x ?? 140, editable, "X", { min: -220, max: 220, step: 10 }, (v) =>
           onMutate("x", v)
         ),
-        txt("y:"),
-        createNumberInput(block.y ?? 0, editable, "Destino Y", { min: -120, max: 120, step: 10 }, (v) =>
+        txt(t("blk.y")),
+        createNumberInput(block.y ?? 0, editable, "Y", { min: -120, max: 120, step: 10 }, (v) =>
           onMutate("y", v)
         )
       );
       break;
     case "set_backdrop":
       frag.append(
-        txt("cambiar fondo a"),
-        createSelect(backdropOpts, block.backdrop || backdropOpts[0], editable, "Fondo del escenario", (v) =>
+        txt(t("blk.set_backdrop")),
+        createSelect(backdropOpts, block.backdrop || backdropOpts[0], editable, t("blk.set_backdrop"), (v) =>
           onMutate("backdrop", v)
         )
       );
       break;
     case "show":
-      frag.append(txt("mostrar"));
+      frag.append(txt(t("blk.show")));
       break;
     case "hide":
-      frag.append(txt("esconder"));
+      frag.append(txt(t("blk.hide")));
       break;
     case "set_costume":
       frag.append(
-        txt("cambiar disfraz a"),
-        createSelect(costumeOpts, block.costume || "normal", editable, "Disfraz o emoción", (v) =>
+        txt(t("blk.set_costume")),
+        createSelect(costumeOpts, block.costume || "normal", editable, t("blk.set_costume"), (v) =>
           onMutate("costume", v)
         )
       );
       break;
-    case "say":
+    case "say": {
+      const displaySay = block._customText ? block.text : tStory(block.text || "¡Hola!");
       frag.append(
-        txt("decir"),
-        createTextInput(block.text || "¡Hola!", editable, "Texto que dice", (v) => onMutate("text", v)),
-        txt("durante"),
-        createNumberInput(block.seconds ?? 2, editable, "Duración", { min: 0.5, max: 6, step: 0.5 }, (v) =>
+        txt(t("blk.say")),
+        createTextInput(displaySay, editable, t("blk.say"), (v) => {
+          block._customText = true;
+          onMutate("text", v);
+        }),
+        txt(t("blk.for")),
+        createNumberInput(block.seconds ?? 2, editable, t("blk.secs"), { min: 0.5, max: 6, step: 0.5 }, (v) =>
           onMutate("seconds", v)
         ),
-        txt("segs")
+        txt(t("blk.secs"))
       );
       break;
-    case "think":
+    }
+    case "think": {
+      const displayThink = block._customText ? block.text : tStory(block.text || "Mmm...");
       frag.append(
-        txt("pensar"),
-        createTextInput(block.text || "Mmm...", editable, "Pensamiento", (v) => onMutate("text", v)),
-        txt("durante"),
-        createNumberInput(block.seconds ?? 2, editable, "Duración", { min: 0.5, max: 6, step: 0.5 }, (v) =>
+        txt(t("blk.think")),
+        createTextInput(displayThink, editable, t("blk.think"), (v) => {
+          block._customText = true;
+          onMutate("text", v);
+        }),
+        txt(t("blk.for")),
+        createNumberInput(block.seconds ?? 2, editable, t("blk.secs"), { min: 0.5, max: 6, step: 0.5 }, (v) =>
           onMutate("seconds", v)
         ),
-        txt("segs")
+        txt(t("blk.secs"))
       );
       break;
+    }
     case "play_sound":
       frag.append(
-        txt("iniciar sonido"),
-        createSelect(soundOpts, block.sound || soundOpts[0], editable, "Sonido", (v) => onMutate("sound", v))
+        txt(t("blk.play_sound")),
+        createSelect(soundOpts, block.sound || soundOpts[0], editable, t("blk.play_sound"), (v) => onMutate("sound", v))
       );
       break;
     case "play_sound_until":
       frag.append(
-        txt("tocar sonido"),
-        createSelect(soundOpts, block.sound || soundOpts[0], editable, "Sonido", (v) => onMutate("sound", v)),
-        txt("hasta que termine")
+        txt(t("blk.play_sound_until_a")),
+        createSelect(soundOpts, block.sound || soundOpts[0], editable, t("blk.play_sound_until_a"), (v) => onMutate("sound", v)),
+        txt(t("blk.play_sound_until_b"))
       );
       break;
     case "custom_action":
       frag.append(
-        createSelect(actionOpts, block.action || actionOpts[0], editable, "Acción", (v) =>
+        createSelect(actionOpts, block.action || actionOpts[0], editable, t("rt.action"), (v) =>
           onMutate("action", v)
         )
       );
       break;
     case "slot":
-      frag.append(txt(block.hint || "🧩 Toca un bloque abajo para encajarlo aquí"));
+      frag.append(txt(block.hint ? tStory(block.hint) : t("blk.slot_default")));
       break;
     default:
       frag.append(txt(block.type));
@@ -868,19 +883,19 @@ function buildBlockHeaderContent(block, editable, onMutate, storyOptions = null)
 
 export function describeBlockShort(block) {
   switch (block.type) {
-    case "when_flag": return "al hacer clic en bandera verde";
-    case "when_receive": return `al recibir ${block.message}`;
-    case "broadcast": return `enviar mensaje ${block.message}`;
-    case "set_backdrop": return `cambiar fondo a ${block.backdrop}`;
-    case "set_costume": return `cambiar disfraz a ${block.costume}`;
-    case "say": return `decir ${block.text}`;
-    case "think": return `pensar ${block.text}`;
-    case "move_steps": return `mover ${block.steps} pasos`;
-    case "play_sound": return `iniciar sonido ${block.sound}`;
-    case "custom_action": return block.action;
-    case "repeat": return `repetir ${block.times} veces`;
-    case "repeat_until": return `repetir hasta que ${block.condition}`;
-    case "stop_all": return "detener todos";
+    case "when_flag": return `${t("blk.when_flag")} ⚑`;
+    case "when_receive": return `${t("blk.when_receive")} ${tOption(block.message)}`;
+    case "broadcast": return `${t("blk.broadcast")} ${tOption(block.message)}`;
+    case "set_backdrop": return `${t("blk.set_backdrop")} ${tOption(block.backdrop)}`;
+    case "set_costume": return `${t("blk.set_costume")} ${tOption(block.costume)}`;
+    case "say": return `${t("blk.say")} ${block._customText ? block.text : tStory(block.text)}`;
+    case "think": return `${t("blk.think")} ${block._customText ? block.text : tStory(block.text)}`;
+    case "move_steps": return `${t("blk.move")} ${block.steps} ${t("blk.steps")}`;
+    case "play_sound": return `${t("blk.play_sound")} ${tOption(block.sound)}`;
+    case "custom_action": return tOption(block.action);
+    case "repeat": return `${t("blk.repeat")} ${block.times} ${t("blk.times")}`;
+    case "repeat_until": return `${t("blk.repeat_until")} ${tOption(block.condition)}`;
+    case "stop_all": return `${t("blk.stop")} ${t("blk.all")}`;
     default: return BLOCK_DEFS[block.type]?.label || block.type;
   }
 }
@@ -956,8 +971,8 @@ export function renderBlockStack({
         handle.type = "button";
         handle.className = "block-drag-handle";
         handle.textContent = "⋮⋮";
-        handle.title = "Arrastra para cambiar el orden";
-        handle.setAttribute("aria-label", `Arrastrar bloque ${describeBlockShort(block)}`);
+        handle.title = t("blk.drag_title");
+        handle.setAttribute("aria-label", t("blk.drag_aria", { desc: describeBlockShort(block) }));
         attachVerticalDrag({
           handle,
           item,
@@ -965,7 +980,7 @@ export function renderBlockStack({
           listArr,
           onReordered: (newIndex) => {
             soundEngine.playEffect("snap");
-            announce(`Bloque ${describeBlockShort(block)} movido a la posición ${newIndex + 1}.`);
+            announce(t("blk.moved_sr", { desc: describeBlockShort(block), pos: newIndex + 1 }));
             onChange?.();
           },
           announce,
@@ -1015,10 +1030,11 @@ export function renderBlockStack({
         const upBtn = document.createElement("button");
         upBtn.type = "button";
         upBtn.className = "blk-ctrl-btn";
+        upBtn.dataset.moveDir = "up";
         upBtn.textContent = "↑";
-        upBtn.title = "Subir bloque";
+        upBtn.title = t("blk.up_title");
         upBtn.disabled = index <= minIdx;
-        upBtn.setAttribute("aria-label", `Subir ${describeBlockShort(block)}`);
+        upBtn.setAttribute("aria-label", t("blk.up_aria", { desc: describeBlockShort(block) }));
         upBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           if (index <= minIdx) return;
@@ -1026,17 +1042,18 @@ export function renderBlockStack({
           listArr[index - 1] = block;
           listArr[index] = prev;
           soundEngine.playEffect("snap");
-          announce(`Bloque ${describeBlockShort(block)} subido a la posición ${index}.`);
+          announce(t("blk.up_sr", { desc: describeBlockShort(block), pos: index }));
           onChange?.({ focusUid: block.uid, focusDir: index - 1 <= minIdx ? "down" : "up" });
         });
 
         const downBtn = document.createElement("button");
         downBtn.type = "button";
         downBtn.className = "blk-ctrl-btn";
+        downBtn.dataset.moveDir = "down";
         downBtn.textContent = "↓";
-        downBtn.title = "Bajar bloque";
+        downBtn.title = t("blk.down_title");
         downBtn.disabled = index >= listArr.length - 1;
-        downBtn.setAttribute("aria-label", `Bajar ${describeBlockShort(block)}`);
+        downBtn.setAttribute("aria-label", t("blk.down_aria", { desc: describeBlockShort(block) }));
         downBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           if (index >= listArr.length - 1) return;
@@ -1044,7 +1061,7 @@ export function renderBlockStack({
           listArr[index + 1] = block;
           listArr[index] = next;
           soundEngine.playEffect("snap");
-          announce(`Bloque ${describeBlockShort(block)} bajado a la posición ${index + 2}.`);
+          announce(t("blk.down_sr", { desc: describeBlockShort(block), pos: index + 2 }));
           onChange?.({ focusUid: block.uid, focusDir: index + 1 >= listArr.length - 1 ? "up" : "down" });
         });
         actions.append(upBtn, downBtn);
@@ -1055,8 +1072,11 @@ export function renderBlockStack({
         rmBtn.type = "button";
         rmBtn.className = "blk-ctrl-btn blk-ctrl-rm";
         rmBtn.textContent = isFilledSlot ? "↺" : "✕";
-        rmBtn.title = isFilledSlot ? "Vaciar hueco para probar otro bloque" : "Quitar bloque";
-        rmBtn.setAttribute("aria-label", isFilledSlot ? "Cambiar bloque del hueco" : `Quitar ${describeBlockShort(block)}`);
+        rmBtn.title = isFilledSlot ? t("blk.clear_slot_title") : t("blk.rm_title");
+        rmBtn.setAttribute(
+          "aria-label",
+          isFilledSlot ? t("blk.clear_slot_aria") : t("blk.rm_aria", { desc: describeBlockShort(block) })
+        );
         rmBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           soundEngine.playEffect("snap");
@@ -1065,7 +1085,7 @@ export function renderBlockStack({
               uid: `blk-${uidCounter++}`,
               type: "slot",
               slotId: block.filledFromSlot,
-              hint: "🧩 Toca un bloque abajo para probar otro",
+              hint: t("blk.slot_retry"),
             };
           } else {
             listArr.splice(index, 1);
@@ -1115,10 +1135,10 @@ export function renderBlockStack({
           addHint.type = "button";
           addHint.className = `blk-mouth-add${isTarget ? " is-active-target" : isEmpty ? " is-empty-hint" : ""}${isNudged ? " is-empty-nudge" : ""}`;
           addHint.textContent = isTarget
-            ? "📍 Listo: toca un bloque abajo para meterlo aquí"
+            ? t("blk.add_inside_target")
             : isEmpty
-              ? "✨ + añadir aquí dentro"
-              : "+ añadir aquí dentro";
+              ? t("blk.add_inside_empty")
+              : t("blk.add_inside");
           addHint.addEventListener("click", (e) => {
             e.stopPropagation();
             onAddInsideContainer(block.uid, "children");
@@ -1143,7 +1163,7 @@ export function renderBlockStack({
           const elseBar = document.createElement("div");
           elseBar.className = "blk-else-bar";
           const elseText = document.createElement("span");
-          elseText.textContent = "si no";
+          elseText.textContent = t("blk.else");
           const elseActions = document.createElement("div");
           elseActions.className = "blk-actions";
           elseBar.append(elseText, elseActions);
@@ -1178,10 +1198,10 @@ export function renderBlockStack({
             addElse.type = "button";
             addElse.className = `blk-mouth-add${isElseTarget ? " is-active-target" : isElseEmpty ? " is-empty-hint" : ""}${isElseNudged ? " is-empty-nudge" : ""}`;
             addElse.textContent = isElseTarget
-              ? "📍 Listo: toca un bloque abajo para meterlo en «si no»"
+              ? t("blk.add_else_target")
               : isElseEmpty
-                ? "✨ + añadir en «si no»"
-                : "+ añadir en «si no»";
+                ? t("blk.add_else_empty")
+                : t("blk.add_else");
             addElse.addEventListener("click", (e) => {
               e.stopPropagation();
               onAddInsideContainer(block.uid, "elseChildren");
@@ -1220,7 +1240,7 @@ export function renderBlockStack({
       if (block.note) {
         const note = document.createElement("div");
         note.className = "blk-note";
-        note.textContent = `💡 ${block.note}`;
+        note.textContent = `💡 ${tStory(block.note)}`;
         item.append(note);
       }
 
@@ -1344,7 +1364,7 @@ function attachVerticalDrag({ handle, item, listEl, listArr, onReordered, announ
             });
           }
         }
-        announce?.("Movimiento cancelado.");
+        announce?.(t("blk.drag_cancelled"));
         return;
       }
 

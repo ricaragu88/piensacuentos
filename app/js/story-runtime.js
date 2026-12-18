@@ -5,6 +5,7 @@
  */
 
 import { soundEngine } from "./speech-audio.js";
+import { isEn, t, tOption, tStory } from "./i18n.js";
 
 export class StoryRuntime {
   constructor({ onStageUpdate, onHighlightBlock, onLog, onStepWait, onFinish }) {
@@ -27,7 +28,7 @@ export class StoryRuntime {
   }
 
   resolveDialogueUrl(actorId, text) {
-    if (!this.dialogueManifest || !text) return null;
+    if (isEn() || !this.dialogueManifest || !text) return null;
     const clean = String(text).trim();
     return (
       this.dialogueManifest.byActorText?.[`${actorId}|${clean}`] ||
@@ -234,7 +235,7 @@ export class StoryRuntime {
         emit();
         await this.pauseOrSleep(
           420 * speedScale,
-          { actorId, label: "cambia el escenario a", text: this.state.backdrop },
+          { actorId, label: t("rt.backdrop"), text: tOption(this.state.backdrop) },
           token
         );
         break;
@@ -315,18 +316,20 @@ export class StoryRuntime {
       case "think": {
         if (ch) {
           ch.visible = true;
+          const rawText = block.text || "";
+          const lineText = block._customText ? rawText : tStory(rawText);
           ch.bubble = {
-            text: block.text || "",
+            text: lineText,
             mode: block.type === "think" ? "think" : "say",
             sign: block.sign || null,
           };
-          if (/calcetines|marciano|galleta|volador|chocolate espacial|croqueta voladora/i.test(block.text || "")) {
+          if (/calcetines|marciano|galleta|volador|chocolate espacial|croqueta voladora|socks|martian|cookie|flying|space chocolate/i.test(rawText) ||
+              /socks|martian|cookie|flying|space chocolate/i.test(lineText)) {
             this.state.props.locuraUsada = "frase-loca";
             soundEngine.playEffect("Boing gelatina");
           }
           emit();
-          const lineText = block.text || "";
-          const lineUrl = this.resolveDialogueUrl(actorId, lineText);
+          const lineUrl = this.resolveDialogueUrl(actorId, rawText);
           const voice = soundEngine.playCharacterLine(lineUrl, {
             text: lineText,
             actorId,
@@ -337,7 +340,7 @@ export class StoryRuntime {
             await this.waitForNextStep(
               {
                 actorId,
-                label: block.type === "think" ? "piensa" : "dice",
+                label: block.type === "think" ? t("rt.think") : t("rt.say"),
                 text: lineText,
               },
               token
@@ -360,7 +363,7 @@ export class StoryRuntime {
 
       case "wait": {
         const secs = Math.max(0, Number(block.seconds ?? 1));
-        this.onHighlightBlock?.(block.uid, block.waitFor ? `⏳ ${block.waitFor}` : `${secs} s`);
+        this.onHighlightBlock?.(block.uid, block.waitFor ? `⏳ ${tStory(block.waitFor)}` : `${secs} s`);
         await this.sleep(secs * 1000 * speedScale, token);
         break;
       }
@@ -372,10 +375,10 @@ export class StoryRuntime {
           this.state.props.patoGoma = true;
           this.state.props.locuraUsada = "pato";
           emit();
-          await this.pauseOrSleep(480 * speedScale, { actorId, label: "sonido", text: sfx }, token);
+          await this.pauseOrSleep(480 * speedScale, { actorId, label: t("rt.sound"), text: tOption(sfx) }, token);
         } else if (sfx === "Música disco" || sfx === "Ópera" || sfx === "Boing gelatina") {
           this.state.props.locuraUsada = "sonido-loco";
-          await this.pauseOrSleep(420 * speedScale, { actorId, label: "sonido", text: sfx }, token);
+          await this.pauseOrSleep(420 * speedScale, { actorId, label: t("rt.sound"), text: tOption(sfx) }, token);
         } else {
           await this.sleep(260 * speedScale, token);
         }
@@ -385,7 +388,7 @@ export class StoryRuntime {
       case "play_sound_until": {
         const sfx = block.sound || "música de Leo";
         const ms = soundEngine.playEffect(sfx);
-        await this.pauseOrSleep(Math.max(400, ms), { actorId, label: "suena", text: sfx }, token);
+        await this.pauseOrSleep(Math.max(400, ms), { actorId, label: t("rt.plays"), text: tOption(sfx) }, token);
         break;
       }
 
@@ -396,7 +399,7 @@ export class StoryRuntime {
         emit();
         const targets = this.receivers.get(msg) || [];
         if (this.stepMode) {
-          await this.waitForNextStep({ actorId, label: "envía el mensaje", text: msg }, token);
+          await this.waitForNextStep({ actorId, label: t("rt.broadcast"), text: tOption(msg) }, token);
           if (!this.isCancelled(token)) {
             this.state.props.mensajeActivo = null;
             emit();
@@ -431,7 +434,7 @@ export class StoryRuntime {
         while (!this.evaluateCondition(block.condition) && count < maxGuard) {
           if (this.isCancelled(token)) return;
           count++;
-          this.onHighlightBlock?.(block.uid, `paso ${count}`);
+          this.onHighlightBlock?.(block.uid, t("rt.step_count", { n: count }));
           await this.execList(actorId, block.children || [], token, speedScale);
         }
         break;
@@ -451,7 +454,7 @@ export class StoryRuntime {
         const branch = this.evaluateCondition(block.condition)
           ? block.children || []
           : block.elseChildren || [];
-        this.onHighlightBlock?.(block.uid, this.evaluateCondition(block.condition) ? "SÍ" : "NO");
+        this.onHighlightBlock?.(block.uid, this.evaluateCondition(block.condition) ? t("rt.yes") : t("rt.no"));
         await this.sleep(240 * speedScale, token);
         await this.execList(actorId, branch, token, speedScale);
         break;
@@ -482,19 +485,20 @@ export class StoryRuntime {
     const ch = this.state.characters?.[actorId];
     const emit = () => this.onStageUpdate?.(this.state);
 
-    const step = (text) => ({ actorId, label: "acción", text });
+    const actionLabel = tOption(action);
+    const step = (text) => ({ actorId, label: t("rt.action"), text: text === action ? actionLabel : text });
 
     switch (action) {
       case "construir casa de paja":
         p.paja = Math.min(3, (p.paja || 0) + 1);
         emit();
-        await this.pauseOrSleep(360 * speedScale, step(`${action} (${p.paja}/3)`), token);
+        await this.pauseOrSleep(360 * speedScale, step(`${actionLabel} (${p.paja}/3)`), token);
         break;
       case "construir casa de madera":
         if (ch) ch.costume = "construyendo";
         p.madera = Math.min(3, (p.madera || 0) + 1);
         emit();
-        await this.pauseOrSleep(360 * speedScale, step(`${action} (${p.madera}/3)`), token);
+        await this.pauseOrSleep(360 * speedScale, step(`${actionLabel} (${p.madera}/3)`), token);
         break;
       case "hacer ladrillo ecológico":
         p.ladrillosHechos = (p.ladrillosHechos || 0) + 1;
@@ -558,7 +562,7 @@ export class StoryRuntime {
         p.piscina = Math.min(3, (p.piscina || 0) + 1);
         soundEngine.playEffect("Piscina");
         emit();
-        await this.pauseOrSleep(420 * speedScale, step(`${action} (${p.piscina}/3)`), token);
+        await this.pauseOrSleep(420 * speedScale, step(`${actionLabel} (${p.piscina}/3)`), token);
         break;
       case "construir casa de gelatina": {
         const msg = "¡Boing, boing! ¡Mi casa rebota!";
@@ -731,7 +735,7 @@ export class StoryRuntime {
         }
         soundEngine.playEffect("Recoger flor");
         emit();
-        await this.pauseOrSleep(380 * speedScale, step(`${action} (${p.floresRecogidas})`), token);
+        await this.pauseOrSleep(380 * speedScale, step(`${actionLabel} (${p.floresRecogidas})`), token);
         break;
       case "gruñir y gesticular":
         p.rugido = true;
@@ -761,7 +765,7 @@ export class StoryRuntime {
         if (ch) ch.costume = "signando";
         soundEngine.playEffect("Signo");
         emit();
-        await this.pauseOrSleep(520 * speedScale, step("signar «comer»"), token);
+        await this.pauseOrSleep(520 * speedScale, step(tOption("signar comer")), token);
         break;
       case "signar ayuda":
         p.signoAyuda = true;
@@ -769,7 +773,7 @@ export class StoryRuntime {
         if (ch) ch.costume = "signando";
         soundEngine.playEffect("Signo");
         emit();
-        await this.pauseOrSleep(520 * speedScale, step("signar «ayuda»"), token);
+        await this.pauseOrSleep(520 * speedScale, step(tOption("signar ayuda")), token);
         break;
       case "mostrar pata curada":
         p.recuerdoPata = true;
@@ -785,14 +789,14 @@ export class StoryRuntime {
         }
         soundEngine.playEffect("Pasos suaves");
         emit();
-        await this.pauseOrSleep(320 * speedScale, step(`${action} (${p.pasosJuntos})`), token);
+        await this.pauseOrSleep(320 * speedScale, step(`${actionLabel} (${p.pasosJuntos})`), token);
         break;
       case "activar invento merienda":
         p.mostrarInvento = true;
         p.inventoProgreso = Math.min(3, (p.inventoProgreso || 0) + 1);
         soundEngine.playEffect("Invento");
         emit();
-        await this.pauseOrSleep(420 * speedScale, step(`${action} (${p.inventoProgreso}/3)`), token);
+        await this.pauseOrSleep(420 * speedScale, step(`${actionLabel} (${p.inventoProgreso}/3)`), token);
         break;
       case "signar gracias":
         p.signoGracias = true;
@@ -800,14 +804,14 @@ export class StoryRuntime {
         if (ch) ch.costume = "signando";
         soundEngine.playEffect("Signo");
         emit();
-        await this.pauseOrSleep(520 * speedScale, step("signar «gracias»"), token);
+        await this.pauseOrSleep(520 * speedScale, step(tOption("signar gracias")), token);
         break;
       case "repartir merienda":
         p.mostrarMesa = true;
         p.racionesRepartidas = Math.min(4, (p.racionesRepartidas || 0) + 1);
         soundEngine.playEffect("Merienda");
         emit();
-        await this.pauseOrSleep(380 * speedScale, step(`${action} (${p.racionesRepartidas}/3)`), token);
+        await this.pauseOrSleep(380 * speedScale, step(`${actionLabel} (${p.racionesRepartidas}/3)`), token);
         break;
       case "signar amigo":
         p.practicaAmigo = (p.practicaAmigo || 0) + 1;
@@ -816,7 +820,7 @@ export class StoryRuntime {
         if (ch) ch.costume = "alegre";
         soundEngine.playEffect("Signo");
         emit();
-        await this.pauseOrSleep(460 * speedScale, step(`signar «amigo» (${p.practicaAmigo}/3)`), token);
+        await this.pauseOrSleep(460 * speedScale, step(`${tOption("signar amigo")} (${p.practicaAmigo}/3)`), token);
         break;
       /* === Bloques disparatados (humor sin penalizar) de Caperucita === */
       case "cesta con cohete": {

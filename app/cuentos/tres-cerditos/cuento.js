@@ -13,6 +13,7 @@
  */
 
 import { flattenBlocks, hasEmptySlot } from "../../js/block-engine.js";
+import { formatLocalizedDetectiveErrors } from "../../js/i18n.js";
 
 function baseChars(overrides = {}) {
   const defaults = {
@@ -72,8 +73,7 @@ function hasBlockOutsideLoops(blocks = [], predicate) {
 }
 
 function formatDetectiveErrors(errors) {
-  if (errors.length === 1) return errors[0];
-  return `Todavía hay ${errors.length} errores en esta escena: ${errors.map((e, i) => `${i + 1}) ${e}`).join(" ")}`;
+  return formatLocalizedDetectiveErrors(errors);
 }
 
 export const CUENTO_TRES_CERDITOS = {
@@ -300,7 +300,9 @@ export const CUENTO_TRES_CERDITOS = {
               );
             }
             const flat = flattenBlocks(scripts.nia);
-            const hasPlants = flat.some((b) => b.type === "say" && /plantas|naturaleza|cultiv/i.test(b.text));
+            const hasPlants = flat.some(
+              (b) => b.type === "say" && /plantas|naturaleza|cultiv|plant|nature|garden|grow/i.test(b.text)
+            );
             return hasPlants && finalState.characters.nia.visible
               ? { ok: true, msg: "¡Bravo! Los tres hermanos se han presentado en paralelo respetando sus turnos." }
               : { ok: false, msg: "Nía desapareció o no contó su pasión real. Prueba con «¡Adoro cuidar las plantas!»." };
@@ -342,7 +344,9 @@ export const CUENTO_TRES_CERDITOS = {
               return funnyReply("¡Jajaja, calcetines voladores! Muy divertido, pero pon las pasiones verdaderas de Sam y Nía.");
             }
             const samBlocks = flattenBlocks(scripts.sam);
-            const samOk = samBlocks.some((b) => b.type === "say" && /construir|problemas|herramient/i.test(b.text));
+            const samOk = samBlocks.some(
+              (b) => b.type === "say" && /construir|problemas|herramient|build|problem|tool|wood/i.test(b.text)
+            );
             const niaBlocks = flattenBlocks(scripts.nia);
             const niaHasShow = niaBlocks.some((b) => b.type === "show");
             const niaHasHide = niaBlocks.some((b) => b.type === "hide");

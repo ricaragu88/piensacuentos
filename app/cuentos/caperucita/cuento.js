@@ -17,6 +17,7 @@
  */
 
 import { flattenBlocks, hasEmptySlot } from "../../js/block-engine.js";
+import { formatLocalizedDetectiveErrors } from "../../js/i18n.js";
 
 function baseChars(overrides = {}) {
   const defaults = {
@@ -159,8 +160,7 @@ function hasBlockOutsideLoops(blocks = [], predicate) {
 }
 
 function formatDetectiveErrors(errors) {
-  if (errors.length === 1) return errors[0];
-  return `Todavía hay ${errors.length} errores en esta escena: ${errors.map((e, i) => `${i + 1}) ${e}`).join(" ")}`;
+  return formatLocalizedDetectiveErrors(errors);
 }
 
 export const CUENTO_CAPERUCITA = {

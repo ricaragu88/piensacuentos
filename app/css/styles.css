@@ -130,13 +130,24 @@ body {
   gap: 0.45rem;
 }
 
-/* Selector de tipografía */
-.font-switcher {
+/* Selector de tipografía e idioma */
+.font-switcher,
+.lang-switcher {
   display: inline-flex;
   background: var(--bg-warm);
   border: 1.5px solid var(--border);
   border-radius: 999px;
   padding: 2px;
+}
+
+.lang-switcher {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.lang-switcher .seg-btn {
+  letter-spacing: 0.03em;
+  min-width: 36px;
 }
 
 .seg-btn {

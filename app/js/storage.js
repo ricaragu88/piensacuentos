@@ -3,9 +3,12 @@
  * Sin datos personales, sin cuentas, con exportación/importación segura.
  */
 
+import { t } from "./i18n.js";
+
 const STORAGE_KEY = "piensacuentos_magicsteam_v1";
 
 const DEFAULT_STATE = {
+  lang: "es", // "es" (por defecto) | "en"
   level: 1, // 1 = Explorador, 2 = Detective, 3 = Creador
   fontMode: "imprenta", // "imprenta" | "mayusculas" | "escolar"
   speed: "normal", // "paso" | "lento" | "normal" | "rapido"
@@ -114,9 +117,7 @@ export const store = {
     try {
       parsed = JSON.parse(text);
     } catch {
-      throw new Error(
-        "El archivo elegido no parece ser una creación de Piensacuentos. Prueba con un archivo .json guardado desde esta aplicación."
-      );
+      throw new Error(t("storage.invalid_json"));
     }
     if (
       !parsed ||
@@ -124,9 +125,7 @@ export const store = {
       typeof parsed.scripts !== "object" ||
       parsed.scripts === null
     ) {
-      throw new Error(
-        "Este archivo no tiene el formato de una escena de Piensacuentos. Asegúrate de cargar un archivo exportado desde aquí."
-      );
+      throw new Error(t("storage.invalid_format"));
     }
     return parsed;
   },

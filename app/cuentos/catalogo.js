@@ -15,6 +15,7 @@ export const CATALOGO_CUENTOS = [
     conceptos: ["Eventos", "Secuencias", "Bucles", "Disfraces", "Mensajes", "Condicionales"],
     portadaBackdrop: "Bosque",
     loader: () => import("./tres-cerditos/cuento.js").then((m) => m.CUENTO_TRES_CERDITOS),
+    enLoader: () => import("./tres-cerditos/en.js").then((m) => m.TRES_CERDITOS_EN),
   },
   {
     id: "caperucita",
@@ -41,5 +42,6 @@ export const CATALOGO_CUENTOS = [
       },
     },
     loader: () => import("./caperucita/cuento.js").then((m) => m.CUENTO_CAPERUCITA),
+    enLoader: () => import("./caperucita/en.js").then((m) => m.CAPERUCITA_EN),
   },
 ];

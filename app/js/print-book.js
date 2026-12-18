@@ -7,6 +7,7 @@
 import { qrToSvgString, qrToPngDataUrl } from "./qr.js";
 import { renderStageSvg } from "./stage-svg.js";
 import { describeBlockShort } from "./block-engine.js";
+import { t, tActorName, tStory } from "./i18n.js";
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -53,10 +54,10 @@ function summarizeSceneBlocks(scene) {
   const scripts = scene.levels?.[1]?.scripts || {};
   const lines = [];
   for (const [actorId, blocks] of Object.entries(scripts)) {
-    const actorName = scene.actoresMeta?.[actorId]?.nombre || actorId;
+    const actorName = tActorName(actorId, scene.actoresMeta?.[actorId]?.nombre || actorId);
     const summary = blocks
       .slice(0, 5)
-      .map((b) => (b.type === "slot" ? "[🧩 reto para completar]" : describeBlockShort(b)))
+      .map((b) => (b.type === "slot" ? t("print.slot_summary") : describeBlockShort(b)))
       .join(" → ");
     lines.push({ actor: actorName, summary });
   }
@@ -98,9 +99,9 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
     if (previewBar) {
       previewBar.hidden = false;
       const totalPages = (activeStory.escenas?.length || 0) + 1;
-      const edLabel = printEdition === "easy" ? "🌿 Edición Lectura fácil" : "📖 Edición estándar";
+      const edLabel = printEdition === "easy" ? t("print.ed_easy") : t("print.ed_std");
       if (previewTitle) {
-        previewTitle.textContent = `Vista de impresión · ${totalPages} páginas (${edLabel})`;
+        previewTitle.textContent = t("print.preview_title", { pages: totalPages, edition: edLabel });
       }
     }
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -145,9 +146,7 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
       btn.setAttribute("aria-pressed", String(active));
     }
     if (editionHint) {
-      editionHint.textContent = isEasy
-        ? "🌿 Edición Lectura fácil activa: las 11 escenas del libro imprimible usarán frases cortas (una idea por línea), letra más amplia y sus códigos QR."
-        : "📖 Edición estándar activa: las 11 escenas del libro imprimible mostrarán el relato completo y sus códigos QR.";
+      editionHint.textContent = isEasy ? t("print.hint_easy") : t("print.hint_std");
     }
   }
 
@@ -164,9 +163,7 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
     if (!activeStory) return;
     const baseUrl = normalizeBaseUrl(urlInput.value);
     const isLocal = /127\.0\.0\.1|localhost/i.test(baseUrl);
-    hintBox.textContent = isLocal
-      ? "Modo pruebas locales: los enlaces funcionarán en este ordenador. Antes de imprimir el libro definitivo para familias, pulsa «Usar piensacuentos.magicsteam.org»."
-      : `Listo para imprenta y aula: cada QR abrirá directamente su escena en ${baseUrl}`;
+    hintBox.textContent = isLocal ? t("print.url_local") : t("print.url_ready", { url: baseUrl });
 
     cardsContainer.innerHTML = "";
     printRootEl.innerHTML = "";
@@ -177,36 +174,38 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
     coverPage.className = `print-page print-cover${isEasyRead ? " is-easy-read" : ""}`;
     const coverUrl = buildSceneUrl(baseUrl, activeStory.id, activeStory.escenas[0].id);
     const safeCoverUrl = escapeHtml(coverUrl);
-    const coverSub = isEasyRead
-      ? "Edición en Lectura fácil con frases cortas. Escanea cada código QR para programar la escena."
-      : "Lee el cuento, escanea el código QR de cada página y programa la historia por bloques.";
+    const storyTitle = tStory(activeStory.titulo);
+    const coverSub = isEasyRead ? t("print.cover_sub_easy") : t("print.cover_sub_std");
     coverPage.innerHTML = `
-      <div class="print-cover-badge">MagicSTEAM · Piensacuentos${isEasyRead ? " · 🌿 Edición Lectura fácil" : ""}</div>
-      <h1 class="print-cover-title">${escapeHtml(activeStory.titulo)}</h1>
+      <div class="print-cover-badge">MagicSTEAM · Piensacuentos${isEasyRead ? ` · ${escapeHtml(t("print.ed_easy"))}` : ""}</div>
+      <h1 class="print-cover-title">${escapeHtml(storyTitle)}</h1>
       <p class="print-cover-sub">${escapeHtml(coverSub)}</p>
-      <div class="print-cover-art">${renderStageSvg(activeStory.escenas[0].printState || activeStory.escenas[0].initialState, { title: activeStory.titulo })}</div>
+      <div class="print-cover-art">${renderStageSvg(activeStory.escenas[0].printState || activeStory.escenas[0].initialState, { title: storyTitle })}</div>
       <div class="print-cover-qr">
-        <div class="print-qr-box">${safeQrSvg(coverUrl, { title: "QR Portada" })}</div>
+        <div class="print-qr-box">${safeQrSvg(coverUrl, { title: "QR Cover" })}</div>
         <div>
-          <strong>Empieza el cuento interactivo</strong>
+          <strong>${escapeHtml(t("print.cover_start"))}</strong>
           <div class="print-url-small">${safeCoverUrl}</div>
         </div>
       </div>
-      <footer class="print-footer">${escapeHtml(activeStory.autores)} · ${isEasyRead ? "Edición Lectura fácil en papel con QR" : "Edición en papel sincronizada con QR"}</footer>
+      <footer class="print-footer">${escapeHtml(activeStory.autores)} · ${escapeHtml(isEasyRead ? t("print.footer_easy") : t("print.footer_std"))}</footer>
     `;
     printRootEl.append(coverPage);
 
     for (const scene of activeStory.escenas) {
       const sceneUrl = buildSceneUrl(baseUrl, activeStory.id, scene.id);
       const safeSceneUrl = escapeHtml(sceneUrl);
-      const qrSvg = safeQrSvg(sceneUrl, { title: `QR Escena ${scene.numero}: ${scene.titulo}` });
+      const sceneTitle = tStory(scene.titulo);
+      const sceneConcept = tStory(scene.concepto);
+      const sceneText = tStory(scene.texto);
+      const qrSvg = safeQrSvg(sceneUrl, { title: `QR ${t("print.scene_num", { n: scene.numero })}: ${sceneTitle}` });
       const hasEasyLines = Array.isArray(scene.textoFacil) && scene.textoFacil.length > 0;
-      const previewLines = isEasyRead && hasEasyLines ? scene.textoFacil : null;
+      const previewLines = isEasyRead && hasEasyLines ? scene.textoFacil.map((ln) => tStory(ln)) : null;
       const previewHtml = previewLines
         ? `<div class="qr-card-preview is-easy">${previewLines
             .map((ln) => `<p>${escapeHtml(ln)}</p>`)
             .join("")}</div>`
-        : `<p class="qr-card-preview">${escapeHtml(scene.texto)}</p>`;
+        : `<p class="qr-card-preview">${escapeHtml(sceneText)}</p>`;
 
       // Tarjeta interactiva dentro del modal
       const card = document.createElement("article");
@@ -214,14 +213,14 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
       card.innerHTML = `
         <div class="qr-card-code">${qrSvg}</div>
         <div class="qr-card-info">
-          <div class="qr-card-num">Escena ${scene.numero} · ${escapeHtml(scene.concepto)}${isEasyRead ? ' <span class="qr-easy-pill">🌿 Lectura fácil</span>' : ""}</div>
-          <h2>${escapeHtml(scene.titulo)}</h2>
+          <div class="qr-card-num">${escapeHtml(t("print.scene_num", { n: scene.numero }))} · ${escapeHtml(sceneConcept)}${isEasyRead ? ` <span class="qr-easy-pill">${escapeHtml(t("print.easy_pill"))}</span>` : ""}</div>
+          <h2>${escapeHtml(sceneTitle)}</h2>
           ${previewHtml}
           <p class="qr-card-url" title="${safeSceneUrl}">${safeSceneUrl}</p>
           <div class="qr-card-actions">
-            <button type="button" class="btn-soft btn-xs" data-act="png">Descargar PNG</button>
-            <button type="button" class="btn-soft btn-xs" data-act="svg">Descargar SVG</button>
-            <button type="button" class="btn-primary-soft btn-xs" data-act="open">Probar enlace</button>
+            <button type="button" class="btn-soft btn-xs" data-act="png">${escapeHtml(t("print.btn_png"))}</button>
+            <button type="button" class="btn-soft btn-xs" data-act="svg">${escapeHtml(t("print.btn_svg"))}</button>
+            <button type="button" class="btn-primary-soft btn-xs" data-act="open">${escapeHtml(t("print.btn_open"))}</button>
           </div>
         </div>
       `;
@@ -251,22 +250,22 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
       const codeLines = summarizeSceneBlocks({ ...scene, actoresMeta: activeStory.actoresMeta });
       const storyTextHtml =
         isEasyRead && hasEasyLines
-          ? `<div class="print-scene-text print-scene-text-easy">${scene.textoFacil
+          ? `<div class="print-scene-text print-scene-text-easy">${previewLines
               .map((ln) => `<p class="print-easy-line">${escapeHtml(ln)}</p>`)
               .join("")}</div>`
-          : `<p class="print-scene-text">${escapeHtml(scene.texto)}</p>`;
+          : `<p class="print-scene-text">${escapeHtml(sceneText)}</p>`;
       printPage.innerHTML = `
         <header class="print-page-header">
-          <span>${escapeHtml(activeStory.titulo)}${isEasyRead ? " · 🌿 Lectura fácil" : ""}</span>
-          <span>Escena ${scene.numero} de ${activeStory.escenas.length}</span>
+          <span>${escapeHtml(storyTitle)}${isEasyRead ? ` · ${escapeHtml(t("print.easy_pill"))}` : ""}</span>
+          <span>${escapeHtml(t("reader.scene_counter", { n: scene.numero, total: activeStory.escenas.length }))}</span>
         </header>
-        <h2 class="print-scene-title">${scene.numero}. ${escapeHtml(scene.titulo)}</h2>
-        <div class="print-scene-art">${renderStageSvg(scene.printState || scene.initialState, { title: scene.titulo })}</div>
+        <h2 class="print-scene-title">${scene.numero}. ${escapeHtml(sceneTitle)}</h2>
+        <div class="print-scene-art">${renderStageSvg(scene.printState || scene.initialState, { title: sceneTitle })}</div>
         ${storyTextHtml}
         <div class="print-bottom-row">
           <div class="print-challenge-box">
-            <div class="print-concept-tag">Pensamiento computacional: ${escapeHtml(scene.concepto)}</div>
-            <p class="print-reto"><strong>Reto en pantalla:</strong> ${escapeHtml(scene.levels[1].reto)}</p>
+            <div class="print-concept-tag">${escapeHtml(t("print.ct_tag", { concept: sceneConcept }))}</div>
+            <p class="print-reto"><strong>${escapeHtml(t("print.reto_label"))}</strong> ${escapeHtml(tStory(scene.levels[1].reto))}</p>
             <ul class="print-code-hints">
               ${codeLines
                 .slice(0, 3)
@@ -276,7 +275,7 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
           </div>
           <div class="print-qr-column">
             <div class="print-qr-box">${qrSvg}</div>
-            <span class="print-qr-caption">Escanea para programar la escena ${scene.numero}</span>
+            <span class="print-qr-caption">${escapeHtml(t("print.scan_caption", { n: scene.numero }))}</span>
           </div>
         </div>
       `;
@@ -336,6 +335,12 @@ export function initPrintBookModal(dialogEl, printRootEl, { store, onOpenScene, 
     },
     closePreview() {
       exitPrintPreview();
+    },
+    refresh() {
+      if (activeStory) {
+        syncEditionButtons();
+        renderAll();
+      }
     },
     getEdition() {
       return printEdition;

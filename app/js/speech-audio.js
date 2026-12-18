@@ -3,6 +3,8 @@
  * y efectos de sonido alegres sintetizados con Web Audio API (0 € / 100 % offline).
  */
 
+import { isEn, t, SOUND_CAPTIONS_EN } from "./i18n.js";
+
 export const SOUND_CAPTIONS = {
   "Narración": "📖 [Comienza la narración del cuento]",
   inicio: "📖 [Comienza la escena]",
@@ -127,21 +129,33 @@ class SoundAndSpeechEngine {
     this.stopCharacterLines();
   }
 
-  pickSpanishVoice() {
+  pickVoice(lang = "es") {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
     const list = window.speechSynthesis.getVoices() || this.voices;
     if (!list.length) return null;
+    if (lang === "en") {
+      const enUS = list.find((v) => /^en[-_]US/i.test(v.lang));
+      if (enUS) return enUS;
+      const enGB = list.find((v) => /^en[-_]GB/i.test(v.lang));
+      if (enGB) return enGB;
+      return list.find((v) => /^en/i.test(v.lang)) || null;
+    }
     const esES = list.find((v) => /^es[-_]ES/i.test(v.lang));
     if (esES) return esES;
     const anyEs = list.find((v) => /^es/i.test(v.lang));
     return anyEs || list[0] || null;
   }
 
+  pickSpanishVoice() {
+    return this.pickVoice("es");
+  }
+
   /**
    * Reproduce un archivo de audio local del cuento si existe,
    * o lee el texto en voz alta con la voz del navegador.
    */
-  async speak(text, { audioUrl = null, rate = 0.94, pitch = 1.05 } = {}) {
+  async speak(text, { audioUrl = null, rate = 0.94, pitch = 1.05, lang = null } = {}) {
+    const activeLang = lang || (isEn() ? "en" : "es");
     if (!this.enabled) return { ok: true, mode: "muted" };
     this.stopSpeech();
     this.stopCharacterLines();
@@ -149,9 +163,11 @@ class SoundAndSpeechEngine {
     this._speaking = true;
     if (this.onSpeechStatus) this.onSpeechStatus(true);
 
-    if (audioUrl) {
+    // Las voces pregeneradas de estudio son en español: solo se reproducen en modo ES
+    const effectiveAudioUrl = activeLang === "es" ? audioUrl : null;
+    if (effectiveAudioUrl) {
       try {
-        const audio = new Audio(audioUrl);
+        const audio = new Audio(effectiveAudioUrl);
         this.currentAudio = audio;
         const finishAudio = () => {
           if (this.currentAudio === audio) this.currentAudio = null;
@@ -182,8 +198,7 @@ class SoundAndSpeechEngine {
       }
       return {
         ok: false,
-        reason:
-          "Este navegador no incluye lectura automática en voz alta. Puedes leer el texto en pantalla o añadir audios grabados en la carpeta del cuento.",
+        reason: t("speech.no_api"),
       };
     }
 
@@ -199,19 +214,18 @@ class SoundAndSpeechEngine {
         resolve(result);
       };
       try {
-        const cleanText = String(text).replace(/[🎨🔨🌱🏁🧺🌸🐺⚙️🫖🤟]/g, "").trim();
+        const cleanText = String(text).replace(/[🎨🔨🌱🏁⚑🧺🌸🐺⚙️🫖🤟]/g, "").trim();
         const utter = new SpeechSynthesisUtterance(cleanText);
-        const voice = this.pickSpanishVoice();
-        if (!voice && (window.speechSynthesis.getVoices() || []).length === 0) {
+        const voice = this.pickVoice(activeLang);
+        if (!voice && (activeLang === "en" || (window.speechSynthesis.getVoices() || []).length === 0)) {
           done({
             ok: false,
-            reason:
-              "El audio narrado de este cuento aún no está cargado y este equipo no tiene voz automática en español. Puedes leer y jugar con total normalidad.",
+            reason: t("speech.no_voice_es"),
           });
           return;
         }
         if (voice) utter.voice = voice;
-        utter.lang = voice?.lang || "es-ES";
+        utter.lang = voice?.lang || (activeLang === "en" ? "en-US" : "es-ES");
         utter.rate = rate;
         utter.pitch = pitch;
 
@@ -221,18 +235,17 @@ class SoundAndSpeechEngine {
             if (this.onSpeechStatus) this.onSpeechStatus(true);
           }
         };
-        utter.onend = () => done({ ok: true, mode: "speech" });
+        utter.onend = () => done({ ok: true, mode: activeLang === "en" ? "speech-en" : "speech" });
         utter.onerror = () =>
           done({
             ok: false,
-            reason:
-              "Tu equipo no tiene ninguna voz en español activada ahora mismo. Puedes seguir leyendo y jugando con total normalidad.",
+            reason: t("speech.err"),
           });
         window.speechSynthesis.speak(utter);
       } catch {
         done({
           ok: false,
-          reason: "No se pudo iniciar la lectura en voz alta en este navegador.",
+          reason: t("speech.start_err"),
         });
       }
     });
@@ -242,9 +255,10 @@ class SoundAndSpeechEngine {
    * Reproduce la voz de un personaje (Leo, Sam, Nía o Lupo) cuando habla o piensa
    * durante la animación. Usa el MP3 neuronal de Azure AI Speech si existe en el manifiesto,
    * o cae a la voz del navegador para frases inventadas por el alumno en Nivel 2/3.
+   * En modo EN desactiva las voces pregeneradas en español para no mezclar idiomas.
    */
   playCharacterLine(audioUrl, { text = "", actorId = "leo", speedScale = 1.25 } = {}) {
-    if (!this.enabled || typeof window === "undefined") {
+    if (!this.enabled || typeof window === "undefined" || isEn()) {
       return { done: Promise.resolve(), stop: () => {} };
     }
 
@@ -342,7 +356,7 @@ class SoundAndSpeechEngine {
    */
   playEffect(name) {
     // Emitir subtítulo visual ANTES de comprobar el audio para que funcione incluso con sonido apagado
-    const caption = SOUND_CAPTIONS[name];
+    const caption = (isEn() ? SOUND_CAPTIONS_EN[name] : null) || SOUND_CAPTIONS[name];
     if (caption && this.onSoundCaption) {
       this.onSoundCaption(caption, name);
     }

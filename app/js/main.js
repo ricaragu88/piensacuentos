@@ -21,6 +21,17 @@ import { StoryRuntime } from "./story-runtime.js";
 import { initTutorialModal } from "./tutorial.js";
 import { initPrintBookModal } from "./print-book.js";
 import { trackImpactEvent, fetchImpactSummary } from "./impact.js";
+import {
+  getLang,
+  isEn,
+  setLang,
+  registerStoryTranslations,
+  applyStaticDomTranslations,
+  t,
+  tCatalogItem,
+  tActorName,
+  tStory,
+} from "./i18n.js";
 
 const SPEED_SCALES = {
   paso: 0.24,
@@ -58,6 +69,69 @@ let tutorialCtrl = null;
 let printBookCtrl = null;
 let soundCaptionTimer = null;
 let noticeActionHandler = null;
+const loadedEnStories = new Set();
+
+async function ensureStoryTranslations(storyId) {
+  if (!storyId || loadedEnStories.has(storyId)) return;
+  const entry = CATALOGO_CUENTOS.find((c) => c.id === storyId);
+  if (!entry?.enLoader) return;
+  try {
+    const map = await entry.enLoader();
+    registerStoryTranslations(storyId, map);
+    loadedEnStories.add(storyId);
+  } catch {
+    // Continúa sin romper la app
+  }
+}
+
+async function ensureAllStoryTranslations() {
+  await Promise.all(CATALOGO_CUENTOS.map((c) => ensureStoryTranslations(c.id)));
+}
+
+function syncLangButtons() {
+  const activeLang = getLang();
+  for (const btn of document.querySelectorAll("[data-lang-btn]")) {
+    const active = btn.dataset.langBtn === activeLang;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+}
+
+async function applyLanguage(lang, { notify = false, persist = true } = {}) {
+  const next = lang === "en" ? "en" : "es";
+  if (next === "en" && loadedEnStories.size < CATALOGO_CUENTOS.length) {
+    await ensureAllStoryTranslations();
+  }
+  setLang(next);
+  if (persist) store.update({ lang: next });
+  syncLangButtons();
+  soundEngine.stopSpeech();
+
+  applyStaticDomTranslations();
+  if (dom.soundToggle) {
+    dom.soundToggle.textContent = soundEngine.enabled ? t("sound.on") : t("sound.off");
+  }
+  if (dom.btnSpeak) {
+    dom.btnSpeak.textContent = soundEngine.isSpeaking() ? t("speak.reading") : t("speak.idle");
+  }
+
+  if (state.view === "reader" && state.story) {
+    renderReader();
+  } else if (state.view === "home") {
+    renderHome();
+  }
+
+  tutorialCtrl?.refresh?.();
+  printBookCtrl?.refresh?.();
+
+  if (notify) {
+    if (next === "en") {
+      showNotice(t("notice.en_voices"), "info");
+    } else {
+      hideNotice();
+    }
+  }
+}
 
 function qs(sel) {
   return document.querySelector(sel);
@@ -137,6 +211,14 @@ function closeAllOpenTooltips() {
 function applyFontMode(mode) {
   document.documentElement.dataset.fontMode = mode;
   store.update({ fontMode: mode });
+  for (const btn of document.querySelectorAll("[data-lang-btn]")) {
+    btn.addEventListener("click", () => {
+      const targetLang = btn.dataset.langBtn;
+      if (targetLang === getLang()) return;
+      applyLanguage(targetLang, { notify: true, persist: true });
+    });
+  }
+
   for (const btn of document.querySelectorAll("[data-font-btn]")) {
     const active = btn.dataset.fontBtn === mode;
     btn.classList.toggle("is-active", active);
@@ -147,7 +229,7 @@ function applyFontMode(mode) {
 function applySoundEnabled(enabled) {
   soundEngine.setEnabled(enabled);
   store.update({ soundEnabled: enabled });
-  dom.soundToggle.textContent = enabled ? "🔊 Sonido: Sí" : "🔇 Sonido: No";
+  dom.soundToggle.textContent = enabled ? t("sound.on") : t("sound.off");
   dom.soundToggle.setAttribute("aria-pressed", String(enabled));
 }
 
@@ -171,10 +253,10 @@ function applySpeedMode(speed, { userInitiated = false } = {}) {
   if (userInitiated) {
     if (valid === "paso") {
       trackImpactEvent("step_mode_on", { oncePerSession: true });
-      announceSr("Modo Paso a paso activado.");
+      announceSr(t("sr.step_on"));
     } else if (prevSpeed === "paso") {
-      const labels = { lento: "Despacio", normal: "Normal", rapido: "Rápido" };
-      announceSr(`Modo Paso a paso desactivado. Velocidad ${labels[valid] || "Normal"}.`);
+      const labels = { lento: t("speed.lento"), normal: t("speed.normal"), rapido: t("speed.rapido") };
+      announceSr(t("sr.step_off", { speed: labels[valid] || t("speed.normal") }));
     }
   }
 }
@@ -200,13 +282,10 @@ function applyEasyReadMode(enabled, { notify = false } = {}) {
     renderReader();
   }
   if (notify) {
-    announceSr(active ? "Modo Lectura fácil activado." : "Modo Lectura fácil desactivado.");
+    announceSr(active ? t("sr.easy_on") : t("sr.easy_off"));
     if (active) {
       trackImpactEvent("easy_read_on", { oncePerSession: true });
-      showNotice(
-        "Modo Lectura fácil activado: frases cortas y pantalla más tranquila. Prueba también «👣 Paso a paso» para leer cada bocadillo a tu ritmo.",
-        "ok"
-      );
+      showNotice(t("notice.easy_on"), "ok");
     } else {
       hideNotice();
     }
@@ -225,15 +304,10 @@ function applySoundCaptions(enabled, { notify = false } = {}) {
     hideStageSoundCaption();
   }
   if (notify) {
-    announceSr(
-      active ? "Subtítulos visuales de sonido activados." : "Subtítulos visuales de sonido desactivados."
-    );
+    announceSr(active ? t("sr.captions_on") : t("sr.captions_off"));
     if (active) {
       trackImpactEvent("captions_on", { oncePerSession: true });
-      showNotice(
-        "Subtítulos de sonido activados: verás en el escenario qué sonido o música suena en cada momento, incluso con el volumen apagado.",
-        "ok"
-      );
+      showNotice(t("notice.captions_on"), "ok");
     } else {
       hideNotice();
     }
@@ -274,7 +348,7 @@ function updateStepBar(stepInfo) {
     return;
   }
   const meta = state.story?.actoresMeta?.[stepInfo.actorId];
-  const who = meta ? `${meta.emoji} ${meta.nombre}` : "🎬 Escena";
+  const who = meta ? `${meta.emoji} ${tActorName(stepInfo.actorId, meta.nombre)}` : t("reader.stage_default");
   const quote = stepInfo.text ? ` «${stepInfo.text}»` : "";
   dom.stepStatusText.textContent = `${who} ${stepInfo.label}:${quote}`;
   dom.stepControlBar.hidden = false;
@@ -301,7 +375,7 @@ function updateUrlParams(storyId, sceneId, level) {
 function renderHome() {
   stopActiveRun();
   state.view = "home";
-  document.title = "Piensacuentos · MagicSTEAM — Lectura y Pensamiento Computacional";
+  document.title = t("title.home");
   dom.homeView.hidden = false;
   dom.readerView.hidden = true;
   dom.btnHome.hidden = true;
@@ -311,7 +385,8 @@ function renderHome() {
   const saved = store.getState();
   dom.catalogGrid.innerHTML = "";
 
-  for (const item of CATALOGO_CUENTOS) {
+  for (const rawItem of CATALOGO_CUENTOS) {
+    const item = tCatalogItem(rawItem);
     const done1 = store.countCompleted(item.id, 1);
     const done2 = store.countCompleted(item.id, 2);
     const done3 = store.countCompleted(item.id, 3);
@@ -335,21 +410,21 @@ function renderHome() {
       <div class="story-card-body">
         <div class="story-card-badges">
           <span class="chip chip-green">${item.edades}</span>
-          <span class="chip chip-amber">${item.escenasTotal} escenas interactivas</span>
+          <span class="chip chip-amber">${t("catalog.scenes_badge", { n: item.escenasTotal })}</span>
         </div>
         <h2>${item.titulo}</h2>
         <p>${item.subtitulo}</p>
         <div class="story-concepts">
           ${item.conceptos.map((c) => `<span class="concept-pill">${c}</span>`).join("")}
         </div>
-        <div class="story-progress-row" aria-label="Progreso guardado en este dispositivo">
-          <span>🌱 Explorador: <strong>${done1}/${item.escenasTotal}</strong></span>
-          <span>🔍 Detective: <strong>${done2}/${item.escenasTotal}</strong></span>
-          <span>✨ Creador: <strong>${done3}/${item.escenasTotal}</strong></span>
+        <div class="story-progress-row" aria-label="${t("catalog.progress_aria")}">
+          <span>${t("catalog.lv1")} <strong>${done1}/${item.escenasTotal}</strong></span>
+          <span>${t("catalog.lv2")} <strong>${done2}/${item.escenasTotal}</strong></span>
+          <span>${t("catalog.lv3")} <strong>${done3}/${item.escenasTotal}</strong></span>
         </div>
         <div class="story-card-actions">
-          <button type="button" class="btn-primary" data-open-level="1">Empezar a leer y programar</button>
-          <button type="button" class="btn-soft" data-open-print>Libro en papel y QR</button>
+          <button type="button" class="btn-primary" data-open-level="1">${t("catalog.btn_open")}</button>
+          <button type="button" class="btn-soft" data-open-print>${t("catalog.btn_print")}</button>
         </div>
       </div>
     `;
@@ -375,11 +450,11 @@ async function refreshHomeImpactStrip() {
   }
   const c = summary.counters;
   const items = [
-    { icon: "📖", num: c.scene_open || 0, label: "escenas exploradas" },
-    { icon: "⭐", num: c.total_completed || 0, label: "retos completados" },
-    { icon: "🔊", num: c.audio_play || 0, label: "narraciones Azure AI" },
-    { icon: "🖨️", num: c.book_qr_open || 0, label: "libros QR preparados" },
-    { icon: "🌿", num: (c.easy_read_on || 0) + (c.step_mode_on || 0) + (c.captions_on || 0), label: "usos de accesibilidad" },
+    { icon: "📖", num: c.scene_open || 0, label: t("impact.scenes") },
+    { icon: "⭐", num: c.total_completed || 0, label: t("impact.completed") },
+    { icon: "🔊", num: c.audio_play || 0, label: t("impact.audio") },
+    { icon: "🖨️", num: c.book_qr_open || 0, label: t("impact.books") },
+    { icon: "🌿", num: (c.easy_read_on || 0) + (c.step_mode_on || 0) + (c.captions_on || 0), label: t("impact.a11y") },
   ];
   dom.impactMetrics.innerHTML = items
     .map(
@@ -400,16 +475,14 @@ async function openPrintBookDialog(storyId = null) {
       ? await loadStoryById(storyId)
       : state.story || (await loadStoryById(CATALOGO_CUENTOS[0].id));
     if (!story) {
-      showNotice("No hemos podido cargar el cuento para generar el libro con QR.", "warn");
+      showNotice(t("notice.print_load_err"), "warn");
       return;
     }
+    if (isEn()) await ensureStoryTranslations(story.id);
     trackImpactEvent("book_qr_open");
     printBookCtrl.open(story);
   } catch {
-    showNotice(
-      "No se pudo abrir la ventana de Libro y QR en este momento. Inténtalo de nuevo.",
-      "warn"
-    );
+    showNotice(t("notice.print_open_err"), "warn");
   }
 }
 
@@ -427,12 +500,10 @@ async function openStory(storyId, sceneId = null, level = null) {
   const story = await loadStoryById(storyId);
   if (!story) {
     renderHome();
-    showNotice(
-      `No hemos encontrado el cuento «${storyId}». Te hemos llevado a la portada para elegir uno disponible.`,
-      "warn"
-    );
+    showNotice(t("notice.story_not_found", { id: storyId }), "warn");
     return;
   }
+  if (isEn()) await ensureStoryTranslations(story.id);
 
   state.story = story;
   state.dialogueManifest = null;
@@ -453,10 +524,7 @@ async function openStory(storyId, sceneId = null, level = null) {
     if (found >= 0) {
       idx = found;
     } else {
-      showNotice(
-        `El enlace indicaba una escena que no existe en este cuento («${sceneId}»). Empezamos desde la Escena 1.`,
-        "warn"
-      );
+      showNotice(t("notice.scene_not_found", { id: sceneId }), "warn");
     }
   }
 
@@ -532,7 +600,7 @@ function renderStageOnly() {
   if (!state.stageState) return;
   const scene = currentScene();
   dom.stageContainer.innerHTML = renderStageSvg(state.stageState, {
-    title: `Escena ${scene.numero}: ${scene.titulo}`,
+    title: t("reader.scene_title_aria", { n: scene.numero, title: tStory(scene.titulo) }),
   });
 }
 
@@ -560,11 +628,12 @@ function renderReader(focusRestore = null) {
   const total = state.story.escenas.length;
 
   // Cabecera de escena y selector de nivel
-  document.title = `Escena ${scene.numero}: ${scene.titulo} | Piensacuentos`;
-  dom.storyTitleLabel.textContent = state.story.titulo;
-  dom.sceneCounter.textContent = `Escena ${scene.numero} de ${total}`;
-  dom.sceneConcept.textContent = scene.concepto;
-  dom.sceneTitle.textContent = `${scene.numero}. ${scene.titulo}`;
+  const sceneTitle = tStory(scene.titulo);
+  document.title = t("title.scene", { n: scene.numero, title: sceneTitle });
+  dom.storyTitleLabel.textContent = tStory(state.story.titulo);
+  dom.sceneCounter.textContent = t("reader.scene_counter", { n: scene.numero, total });
+  dom.sceneConcept.textContent = tStory(scene.concepto);
+  dom.sceneTitle.textContent = `${scene.numero}. ${sceneTitle}`;
 
   // Texto normal o Lectura Fácil (párrafos cortos, una idea por línea)
   dom.sceneText.innerHTML = "";
@@ -574,12 +643,12 @@ function renderReader(focusRestore = null) {
     for (const line of scene.textoFacil) {
       const p = document.createElement("p");
       p.className = "easy-line";
-      p.textContent = line;
+      p.textContent = tStory(line);
       dom.sceneText.append(p);
     }
   } else {
     const p = document.createElement("p");
-    p.textContent = scene.texto;
+    p.textContent = tStory(scene.texto);
     dom.sceneText.append(p);
   }
 
@@ -588,8 +657,8 @@ function renderReader(focusRestore = null) {
     isDone && state.feedback && (state.feedback.kind === "warn" || state.feedback.kind === "funny");
   dom.sceneDoneBadge.hidden = !isDone;
   dom.sceneDoneBadge.textContent = isTestingVariant
-    ? "⭐ Ya superada · probando variante"
-    : "⭐ Completada";
+    ? t("reader.badge_variant")
+    : t("reader.badge_done");
   dom.sceneDoneBadge.classList.toggle("is-variant", Boolean(isTestingVariant));
 
   // Botones de nivel
@@ -610,8 +679,12 @@ function renderReader(focusRestore = null) {
     if (idx === state.sceneIndex) dot.classList.add("is-current");
     if (completed) dot.classList.add("is-done");
     dot.textContent = String(sc.numero);
-    dot.title = `Escena ${sc.numero}: ${sc.titulo}`;
-    dot.setAttribute("aria-label", `Ir a escena ${sc.numero}: ${sc.titulo}${completed ? " (completada)" : ""}`);
+    const scTitle = tStory(sc.titulo);
+    dot.title = t("reader.scene_title_aria", { n: sc.numero, title: scTitle });
+    dot.setAttribute(
+      "aria-label",
+      t("reader.dot_aria", { n: sc.numero, title: scTitle, done: completed ? t("reader.dot_done") : "" })
+    );
     dot.addEventListener("click", () => loadScene(idx));
     dom.sceneDots.append(dot);
   });
@@ -624,23 +697,27 @@ function renderReader(focusRestore = null) {
     const sw = scene.conditionalSwitch;
     const isOn = Boolean(state.customProps[sw.propKey]);
     dom.conditionalBox.hidden = false;
-    dom.conditionalLabel.textContent = sw.label;
+    dom.conditionalLabel.textContent = tStory(sw.label);
     dom.conditionalToggle.checked = isOn;
-    dom.conditionalStateText.textContent = isOn ? sw.onText : sw.offText;
+    dom.conditionalStateText.textContent = isOn ? tStory(sw.onText) : tStory(sw.offText);
   } else {
     dom.conditionalBox.hidden = true;
   }
 
   // Reto y pista
-  dom.challengeText.textContent = levelSpec.reto;
-  dom.hintText.textContent = levelSpec.pista;
+  dom.challengeText.textContent = tStory(levelSpec.reto);
+  dom.hintText.textContent = tStory(levelSpec.pista);
   dom.hintDetails.open = false;
 
   // Mensaje de resultado (feedback)
   if (state.feedback) {
     dom.feedbackBox.hidden = false;
     dom.feedbackBox.dataset.kind = state.feedback.kind;
-    dom.feedbackBox.textContent = state.feedback.text;
+    dom.feedbackBox.textContent = state.feedback.rawMsg
+      ? `${state.feedback.icon || ""} ${tStory(state.feedback.rawMsg)}`.trim()
+      : state.feedback.key
+        ? t(state.feedback.key)
+        : state.feedback.text;
   } else {
     dom.feedbackBox.hidden = true;
   }
@@ -656,7 +733,7 @@ function renderReader(focusRestore = null) {
     tab.classList.toggle("is-active", active);
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-selected", String(active));
-    tab.textContent = `${meta.emoji} ${meta.nombre}`;
+    tab.textContent = `${meta.emoji} ${tActorName(actorId, meta.nombre)}`;
     tab.addEventListener("click", () => {
       if (runtime.running) stopActiveRun();
       state.activeActor = actorId;
@@ -697,10 +774,7 @@ function renderReader(focusRestore = null) {
         hideNotice();
       } else {
         state.insertTarget = { containerUid, branch };
-        showNotice(
-          "Ahora toca cualquier bloque de la paleta de abajo para meterlo dentro de ese bloque.",
-          "info"
-        );
+        showNotice(t("notice.add_inside"), "info");
       }
       renderReader();
     },
@@ -710,7 +784,7 @@ function renderReader(focusRestore = null) {
         state.feedback = null;
         dom.feedbackBox.hidden = true;
         dom.sceneDoneBadge.classList.remove("is-variant");
-        dom.sceneDoneBadge.textContent = "⭐ Completada";
+        dom.sceneDoneBadge.textContent = t("reader.badge_done");
       }
       if (state.level === 3) {
         store.saveSceneScripts(state.story.id, scene.id, state.level, state.scriptsByActor);
@@ -732,8 +806,8 @@ function renderReader(focusRestore = null) {
     const el = dom.blockWorkspace.querySelector(`[data-uid="${focusRestore.focusUid}"]`);
     const targetBtn = el?.querySelector(
       focusRestore.focusDir === "up"
-        ? 'button[title="Subir bloque"]'
-        : 'button[title="Bajar bloque"]'
+        ? 'button[data-move-dir="up"]'
+        : 'button[data-move-dir="down"]'
     );
     targetBtn?.focus({ preventScroll: true });
   }
@@ -742,10 +816,10 @@ function renderReader(focusRestore = null) {
   const paletteItems = levelSpec.palette || [];
   dom.paletteTitle.textContent =
     state.level === 1
-      ? "Toca un bloque para encajarlo en el hueco 🧩:"
+      ? t("reader.palette_lv1")
       : state.level === 2
-        ? "Bloques de ayuda (toca para añadir si falta alguno):"
-        : "Paleta creativa (toca para añadir al guion):";
+        ? t("reader.palette_lv2")
+        : t("reader.palette_lv3");
 
   dom.blockPalette.innerHTML = "";
   for (const tpl of paletteItems) {
@@ -807,10 +881,7 @@ function renderReader(focusRestore = null) {
               };
               swapNested(list);
               if (!swappedNested) {
-                showNotice(
-                  "El hueco ya está completo. Pulsa la bandera verde ⚑ para probar, o el botón ↺ del bloque para cambiarlo.",
-                  "info"
-                );
+                showNotice(t("notice.slot_full"), "info");
               }
             }
           } else {
@@ -825,13 +896,17 @@ function renderReader(focusRestore = null) {
             if (emptyBefore) {
               state.nudgeEmptyUid = emptyBefore.block.uid;
               const isElse = emptyBefore.branch === "elseChildren";
-              const btnCue = isElse ? "+ añadir en «si no»" : "+ añadir aquí dentro";
-              const containerWord = emptyBefore.kind === "loop" ? "bucle vacío" : "bloque condicional vacío";
+              const btnCue = isElse ? t("blk.add_else") : t("blk.add_inside");
+              const containerWord = emptyBefore.kind === "loop" ? t("notice.empty_loop") : t("notice.empty_cond");
               showNotice(
-                `💡 «${describeBlockShort(added)}» quedó fuera del ${containerWord}. Para meterlo dentro, pulsa «${btnCue}» en el bloque naranja y luego elige el bloque.`,
+                t("notice.outside_container", {
+                  block: describeBlockShort(added),
+                  container: containerWord,
+                  cue: btnCue,
+                }),
                 "info",
                 {
-                  label: emptyBefore.kind === "loop" ? "📥 Meter dentro del bucle" : "📥 Meter dentro del bloque",
+                  label: emptyBefore.kind === "loop" ? t("notice.put_in_loop") : t("notice.put_in_block"),
                   onClick: () => {
                     const curList = state.scriptsByActor[state.activeActor];
                     if (!curList) return;
@@ -893,7 +968,8 @@ async function runCurrentScene() {
     stopActiveRun();
     state.feedback = {
       kind: "warn",
-      text: "🔍 Hubo un pequeño tropiezo al ejecutar esta escena. Pulsa «Ejecutar cuento» de nuevo.",
+      key: "notice.run_err",
+      text: t("notice.run_err"),
     };
     renderReader();
   }
@@ -919,15 +995,17 @@ function onRuntimeFinish(finalState) {
     store.markCompleted(state.story.id, scene.id, state.level);
     trackImpactEvent(`scene_complete_l${state.level}`);
     soundEngine.playEffect("celebración");
-    state.feedback = { kind: "ok", text: `🌟 ${res.msg}` };
+    state.feedback = { kind: "ok", icon: "🌟", rawMsg: res.msg, text: `🌟 ${tStory(res.msg)}` };
   } else if (res?.funny) {
     // El efecto cómico ya sonó durante la animación: mostramos respuesta divertida sin validar
-    state.feedback = { kind: "funny", text: `🤣 ${res.msg}` };
+    state.feedback = { kind: "funny", icon: "🤣", rawMsg: res.msg, text: `🤣 ${tStory(res.msg)}` };
   } else {
     soundEngine.playEffect("error");
-    const fallbackMsg =
-      "Todavía no se ha cumplido el objetivo de esta escena. Revisa tus bloques o abre la pista 💡 e inténtalo de nuevo.";
-    state.feedback = { kind: "warn", text: `🔍 ${res?.msg || fallbackMsg}` };
+    if (res?.msg) {
+      state.feedback = { kind: "warn", icon: "🔍", rawMsg: res.msg, text: `🔍 ${tStory(res.msg)}` };
+    } else {
+      state.feedback = { kind: "warn", icon: "🔍", key: "notice.fallback_fail", text: `🔍 ${t("notice.fallback_fail")}` };
+    }
   }
 
   renderReader();
@@ -1058,6 +1136,14 @@ function bindEvents() {
     applySoundEnabled(!soundEngine.enabled);
   });
 
+  for (const btn of document.querySelectorAll("[data-lang-btn]")) {
+    btn.addEventListener("click", () => {
+      const targetLang = btn.dataset.langBtn;
+      if (targetLang === getLang()) return;
+      applyLanguage(targetLang, { notify: true, persist: true });
+    });
+  }
+
   for (const btn of document.querySelectorAll("[data-font-btn]")) {
     btn.addEventListener("click", () => applyFontMode(btn.dataset.fontBtn));
   }
@@ -1094,23 +1180,25 @@ function bindEvents() {
       return;
     }
     if (!soundEngine.enabled) {
-      showNotice(
-        "El sonido está silenciado ahora mismo. Pulsa «🔇 Sonido: No» en la barra superior para activar la narración.",
-        "info"
-      );
+      showNotice(t("notice.muted_speak"), "info");
       return;
     }
     const scene = currentScene();
     const useEasy = state.easyRead && Array.isArray(scene.textoFacil) && scene.textoFacil.length > 0;
-    const textToRead = useEasy ? scene.textoFacil.join(" ") : scene.texto;
-    const audioUrl = useEasy ? scene.audioFacil || null : scene.audio;
+    const textToRead = useEasy
+      ? scene.textoFacil.map((ln) => tStory(ln)).join(" ")
+      : tStory(scene.texto);
+    const audioUrl = isEn() ? null : (useEasy ? scene.audioFacil || null : scene.audio);
     trackImpactEvent("audio_play");
     const res = await soundEngine.speak(textToRead, {
       audioUrl,
       rate: useEasy ? 0.86 : 0.94,
+      lang: getLang(),
     });
     if (!res.ok && res.reason) {
       showNotice(res.reason, "info");
+    } else if (res.mode === "speech-en") {
+      showNotice(t("notice.en_browser_voice"), "info");
     }
   });
 
@@ -1125,7 +1213,7 @@ function bindEvents() {
 
   soundEngine.onSpeechStatus = (speaking) => {
     if (!dom.btnSpeak) return;
-    dom.btnSpeak.textContent = speaking ? "⏹ Leyendo..." : "🔊 Escuchar escena";
+    dom.btnSpeak.textContent = speaking ? t("speak.reading") : t("speak.idle");
   };
 
   dom.conditionalToggle.addEventListener("change", () => {
@@ -1146,7 +1234,7 @@ function bindEvents() {
     const scene = currentScene();
     store.clearSceneScripts(state.story.id, scene.id, state.level);
     loadScene(state.sceneIndex, { forceReset: true });
-    showNotice("Escena restaurada a su punto de partida.", "info");
+    showNotice(t("notice.reset"), "info");
   });
 
   dom.btnExportJson.addEventListener("click", () => {
@@ -1166,7 +1254,7 @@ function bindEvents() {
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-    showNotice("Creación guardada en tu carpeta de Descargas.", "ok");
+    showNotice(t("notice.exported"), "ok");
   });
 
   dom.btnImportJson.addEventListener("click", () => dom.importFileInput.click());
@@ -1185,9 +1273,9 @@ function bindEvents() {
       }
       store.saveSceneScripts(state.story.id, scene.id, state.level, state.scriptsByActor);
       renderReader();
-      showNotice("¡Creación cargada! Pulsa la bandera verde ⚑ para verla en marcha.", "ok");
+      showNotice(t("notice.imported"), "ok");
     } catch (err) {
-      showNotice(err.message || "No se pudo abrir ese archivo.", "warn");
+      showNotice(err.message || t("notice.import_err"), "warn");
     }
   });
 }
@@ -1231,6 +1319,19 @@ async function init() {
   const qStory = params.get("cuento");
   const qScene = params.get("escena");
   const qLevel = params.get("nivel");
+  const qLang = params.get("lang");
+
+  // Idioma: español por defecto; recuerda elección en localStorage (o ?lang=es|en explícito)
+  const initialLang = qLang === "en" || qLang === "es" ? qLang : saved.lang === "en" ? "en" : "es";
+  setLang(initialLang);
+  syncLangButtons();
+  if (initialLang === "en") {
+    await ensureAllStoryTranslations();
+    applyStaticDomTranslations();
+    if (dom.soundToggle) dom.soundToggle.textContent = soundEngine.enabled ? t("sound.on") : t("sound.off");
+    if (dom.btnSpeak) dom.btnSpeak.textContent = t("speak.idle");
+    tutorialCtrl?.refresh?.();
+  }
 
   if (qStory) {
     await openStory(qStory, qScene, qLevel ? Number(qLevel) : saved.level);
